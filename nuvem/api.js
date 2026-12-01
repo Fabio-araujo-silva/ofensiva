@@ -1,0 +1,231 @@
+// API da versão online (Vercel + Postgres + login com Google da vitrine fabio-araujo).
+//
+// Mesmas regras do servidor local, mas por pessoa:
+//   - conflito de revisão (409) quando outra aba/aparelho salvou antes;
+//   - nunca troca um estado com dados por um vazio (422);
+//   - foto de antes (estados_historico) sempre que algo diminui e uma por dia;
+// mais o que só existe online: quem entra (acessos) e o painel do admin.
+import { medir, perda, total } from '../lib/medir.js';
+import { banco, transacao } from './banco.js';
+import { usuarioDoPedido } from './verificar-login.mjs';
+
+export const ADMINS = new Set(
+  (process.env.OFENSIVA_ADMINS || 'araujo.fabio@usp.br').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
+);
+const HISTORICO_MANTIDO = 120;
+
+// ---------- http ----------
+
+function json(res, status, obj) {
+  res.statusCode = status;
+  res.setHeader('content-type', 'application/json; charset=utf-8');
+  res.setHeader('cache-control', 'no-store');
+  res.end(JSON.stringify(obj));
+}
+
+function lerCorpo(req, limite = 8 * 1024 * 1024) {
+  return new Promise((ok, falha) => {
+    let tam = 0;
+    const partes = [];
+    req.on('data', (c) => {
+      tam += c.length;
+      if (tam > limite) {
+        falha(new Error('grande-demais'));
+        req.destroy();
+      } else partes.push(c);
+    });
+    req.on('end', () => {
+      try {
+        ok(JSON.parse(Buffer.concat(partes).toString('utf8') || '{}'));
+      } catch {
+        falha(new Error('json-invalido'));
+      }
+    });
+    req.on('error', falha);
+  });
+}
+
+/** O token tem que ter sido emitido pra ESTE endereço (aud = origem da página). */
+function origemDoPedido(req) {
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  const proto = req.headers['x-forwarded-proto'] || 'https';
+  return `${proto}://${host}`;
+}
+
+// ---------- pessoas ----------
+
+/**
+ * Acha (ou cria) a pessoa do token. Procura pelo `sub` do Google; se não
+ * achar, liga pelo e-mail — é assim que um estado importado antes do primeiro
+ * login (ex.: a ofensiva do Fabio, que veio do PC) encontra o dono.
+ */
+export async function pessoaDoToken(c, t) {
+  const porSub = await c.query('SELECT * FROM usuarios WHERE sub = $1', [t.sub]);
+  if (porSub.rows[0]) {
+    const u = porSub.rows[0];
+    if (u.email !== t.email || u.nome !== t.nome || u.foto !== t.foto) {
+      await c.query('UPDATE usuarios SET email = $2, nome = $3, foto = $4 WHERE id = $1', [u.id, t.email, t.nome, t.foto]);
+    }
+    return { ...u, email: t.email, nome: t.nome, foto: t.foto };
+  }
+  const r = await c.query(
+    `INSERT INTO usuarios (sub, email, nome, foto, primeiro_login) VALUES ($1, $2, $3, $4, now())
+     ON CONFLICT (email) DO UPDATE SET sub = EXCLUDED.sub, nome = EXCLUDED.nome, foto = EXCLUDED.foto,
+       primeiro_login = COALESCE(usuarios.primeiro_login, now())
+     RETURNING *`,
+    [t.sub, t.email, t.nome, t.foto],
+  );
+  return r.rows[0];
+}
+
+async function autenticar(req, res) {
+  try {
+    return await usuarioDoPedido(req.headers.authorization, origemDoPedido(req));
+  } catch {
+    json(res, 401, { erro: 'entrar', mensagem: 'Entre com o Google pra ver a sua ofensiva.' });
+    return null;
+  }
+}
+
+// ---------- acessos ----------
+
+function resumoDoNavegador(ua = '') {
+  const navegador = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'outro';
+  const sistema = /Android/.test(ua) ? 'Android' : /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'outro';
+  const dispositivo = /Mobi|Android|iPhone/.test(ua) ? 'celular' : /iPad|Tablet/.test(ua) ? 'tablet' : 'computador';
+  return { navegador: `${navegador} · ${sistema}`, dispositivo };
+}
+
+const cabecalho = (req, k) => {
+  const v = req.headers[k];
+  try {
+    return v ? decodeURIComponent(String(v)) : null;
+  } catch {
+    return String(v);
+  }
+};
+
+/** Uma linha por visita: como entrou (Google agora, sessão da vitrine ou já estava), de onde, em quê. */
+async function registrarAcesso(c, usuario, req, como) {
+  const { navegador, dispositivo } = resumoDoNavegador(req.headers['user-agent']);
+  await c.query(
+    `INSERT INTO acessos (usuario_id, como, pais, regiao, cidade, navegador, dispositivo) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [usuario.id, como, cabecalho(req, 'x-vercel-ip-country'), cabecalho(req, 'x-vercel-ip-country-region'), cabecalho(req, 'x-vercel-ip-city'), navegador, dispositivo],
+  );
+  await c.query('UPDATE usuarios SET ultimo_acesso = now() WHERE id = $1', [usuario.id]);
+}
+
+// ---------- estado ----------
+
+async function guardarHistorico(c, usuarioId, rev, estado, motivo) {
+  await c.query('INSERT INTO estados_historico (usuario_id, rev, estado, motivo) VALUES ($1, $2, $3, $4)', [usuarioId, rev, estado, motivo]);
+  await c.query(
+    `DELETE FROM estados_historico WHERE usuario_id = $1 AND id NOT IN
+       (SELECT id FROM estados_historico WHERE usuario_id = $1 ORDER BY em DESC LIMIT ${HISTORICO_MANTIDO})`,
+    [usuarioId],
+  );
+}
+
+export async function salvarEstado(c, usuario, revCliente, estado, forcar) {
+  const atual = (await c.query('SELECT rev, estado FROM estados WHERE usuario_id = $1 FOR UPDATE', [usuario.id])).rows[0] ?? { rev: 0, estado: null };
+  if (!forcar && typeof revCliente === 'number' && revCliente !== atual.rev) return { conflito: true, ...atual };
+  const a = medir(atual.estado), n = medir(estado);
+  if (!forcar && total(n) === 0 && total(a) > 0) {
+    return { recusado: true, motivo: 'o app tentou gravar um estado vazio por cima dos seus dados; nada foi alterado' };
+  }
+  if (atual.estado) {
+    const ultimo = (await c.query("SELECT em FROM estados_historico WHERE usuario_id = $1 AND motivo = 'diario' ORDER BY em DESC LIMIT 1", [usuario.id])).rows[0];
+    if (!ultimo || Date.now() - new Date(ultimo.em).getTime() > 20 * 3600_000) await guardarHistorico(c, usuario.id, atual.rev, atual.estado, 'diario');
+    if (perda(a, n) > 0) await guardarHistorico(c, usuario.id, atual.rev, atual.estado, 'antes de diminuir');
+  }
+  const rev = atual.rev + 1;
+  await c.query(
+    `INSERT INTO estados (usuario_id, rev, estado, atualizado_em) VALUES ($1, $2, $3, now())
+     ON CONFLICT (usuario_id) DO UPDATE SET rev = EXCLUDED.rev, estado = EXCLUDED.estado, atualizado_em = now()`,
+    [usuario.id, rev, estado],
+  );
+  return { conflito: false, rev };
+}
+
+// ---------- admin ----------
+
+async function painelAdmin(p) {
+  const pessoas = (
+    await p.query(`
+      SELECT u.id, u.email, u.nome, u.foto, u.criado_em, u.primeiro_login, u.ultimo_acesso,
+             (SELECT count(*) FROM acessos a WHERE a.usuario_id = u.id) AS acessos,
+             e.atualizado_em AS ultima_gravacao, e.rev, e.estado
+      FROM usuarios u LEFT JOIN estados e ON e.usuario_id = u.id
+      ORDER BY u.ultimo_acesso DESC NULLS LAST`)
+  ).rows.map(({ estado, ...u }) => ({ ...u, resumo: medir(estado), diasRegistrados: Object.keys(estado?.dias || {}).length }));
+  const acessos = (
+    await p.query(`
+      SELECT a.em, a.como, a.pais, a.regiao, a.cidade, a.navegador, a.dispositivo, u.email, u.nome
+      FROM acessos a JOIN usuarios u ON u.id = a.usuario_id ORDER BY a.em DESC LIMIT 300`)
+  ).rows;
+  const porDia = (
+    await p.query(`
+      SELECT to_char(date_trunc('day', em AT TIME ZONE 'America/Sao_Paulo'), 'YYYY-MM-DD') AS dia,
+             count(*) AS acessos, count(DISTINCT usuario_id) AS pessoas
+      FROM acessos WHERE em > now() - interval '30 days' GROUP BY 1 ORDER BY 1`)
+  ).rows;
+  const como = (await p.query('SELECT como, count(*) AS n FROM acessos GROUP BY como ORDER BY n DESC')).rows;
+  return { pessoas, acessos, porDia, como };
+}
+
+// ---------- rotas ----------
+
+export async function tratar(req, res) {
+  const rota = new URL(req.url, 'http://x').pathname;
+  try {
+    if (rota === '/api/saude') {
+      await banco();
+      return json(res, 200, { ok: true });
+    }
+    if (rota === '/api/chave') return json(res, 403, { erro: 'Na versão online a chave da Claude fica no servidor.' });
+    if (rota === '/api/claudinho' || rota === '/api/horoscopo') {
+      // online o Claudinho usa as frases prontas (sem custo de API por visitante)
+      return json(res, 200, { erro: 'sem-chave' });
+    }
+
+    const t = await autenticar(req, res);
+    if (!t) return;
+
+    if (rota === '/api/estado' && req.method === 'GET') {
+      const p = await banco();
+      const u = await transacao((c) => pessoaDoToken(c, t));
+      const e = (await p.query('SELECT rev, estado FROM estados WHERE usuario_id = $1', [u.id])).rows[0];
+      return json(res, 200, {
+        rev: e?.rev ?? 0,
+        estado: e?.estado ?? null,
+        claude: { configurada: false, modelo: '' },
+        conta: { email: u.email, nome: u.nome, foto: u.foto, admin: ADMINS.has(u.email) },
+      });
+    }
+
+    if (rota === '/api/estado' && (req.method === 'PUT' || req.method === 'POST')) {
+      const corpo = await lerCorpo(req);
+      if (!corpo.estado || typeof corpo.estado !== 'object') return json(res, 400, { erro: 'estado ausente' });
+      const r = await transacao(async (c) => salvarEstado(c, await pessoaDoToken(c, t), corpo.rev, corpo.estado, !!corpo.forcar));
+      if (r.recusado) return json(res, 422, { erro: r.motivo });
+      if (r.conflito) return json(res, 409, { rev: r.rev, estado: r.estado });
+      return json(res, 200, { rev: r.rev });
+    }
+
+    if (rota === '/api/entrada' && req.method === 'POST') {
+      const { acabouDeEntrar } = await lerCorpo(req, 4096).catch(() => ({}));
+      await transacao(async (c) => registrarAcesso(c, await pessoaDoToken(c, t), req, acabouDeEntrar ? (t.amr === 'sessao' ? 'sessão da vitrine' : 'Google') : 'já estava logado'));
+      return json(res, 200, { ok: true });
+    }
+
+    if (rota === '/api/admin' && req.method === 'GET') {
+      if (!ADMINS.has(String(t.email).toLowerCase())) return json(res, 403, { erro: 'Só o admin vê isso.' });
+      return json(res, 200, await painelAdmin(await banco()));
+    }
+
+    return json(res, 404, { erro: 'rota desconhecida' });
+  } catch (e) {
+    console.error('[ofensiva/nuvem]', e?.name, e?.message);
+    return json(res, 500, { erro: 'erro no servidor' });
+  }
+}
