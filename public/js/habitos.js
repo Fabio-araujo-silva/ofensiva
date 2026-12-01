@@ -27,8 +27,16 @@ export function instanciar(modelo, hoje) {
   return h;
 }
 
+/**
+ * Partes do checklist que valem num dia. Cada parte pode ter `desde` (entrou no hábito) e `ate`
+ * (saiu; o dia `ate` já não conta). Assim trocar as partes não muda o % dos dias passados.
+ * Sem `dia`: as partes atuais (as que não saíram).
+ */
+export const itensNoDia = (h, dia) =>
+  (h.itens || []).filter((i) => (dia ? (!i.desde || i.desde <= dia) && (!i.ate || dia < i.ate) : !i.ate));
+
 /** Progresso de um valor salvo: p (0..1), descanso (dia de folga), reg (tem algo registrado). */
-export function progresso(h, v) {
+export function progresso(h, v, dia) {
   if (!v) return { p: 0, descanso: false, reg: false };
   switch (h.tipo) {
     case 'numero': {
@@ -39,8 +47,9 @@ export function progresso(h, v) {
       return { p, descanso: false, reg };
     }
     case 'checklist': {
-      const n = h.itens.filter((i) => v[i.id]).length;
-      return { p: h.itens.length ? n / h.itens.length : 0, descanso: false, reg: n > 0 };
+      const itens = itensNoDia(h, dia);
+      const n = itens.filter((i) => v[i.id]).length;
+      return { p: itens.length ? n / itens.length : 0, descanso: false, reg: n > 0 };
     }
     case 'simnao':
       return { p: v.feito ? 1 : 0, descanso: !v.feito && !!v.descanso, reg: !!(v.feito || v.descanso) };
@@ -76,7 +85,7 @@ export const totalSoma = (h, v) => (v ? h.metricas.reduce((s, m) => s + parcela(
 export const metricaTotal = (h) => ({ nome: h.total.nome || h.nome, meta: Number(h.total.meta), unidade: h.total.unidade || '' });
 
 export const valorDe = (e, h, dia) => e.dias[dia]?.[h.id];
-export const prog = (e, h, dia) => progresso(h, valorDe(e, h, dia));
+export const prog = (e, h, dia) => progresso(h, valorDe(e, h, dia), dia);
 export const okDia = (r) => r.p >= 0.999 || r.descanso;
 export const ativos = (e) => e.habitos.filter((h) => !h.arquivado);
 
@@ -202,7 +211,7 @@ export function descricaoMeta(h) {
       return partes.join(h.combinar === 'media' ? ' + ' : ' ou ') + ' por dia';
     }
     case 'checklist':
-      return h.itens.map((i) => i.nome).join(' · ');
+      return itensNoDia(h).map((i) => i.nome).join(' · ');
     case 'simnao':
       return h.permiteDescanso ? 'todo dia (com descanso)' : 'todo dia';
     case 'niveis':

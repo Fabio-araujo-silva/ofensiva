@@ -114,10 +114,11 @@ function configTipo(w, desenhar) {
     return h('div', { class: 'bloco' },
       h('h4', null, 'Partes do hábito'),
       h('p', { class: 'ajuda' }, 'Cada parte marcada deixa o quadradinho do dia mais colorido. Todas marcadas = 100%.'),
-      w.itens.map((it, i) => h('div', { class: 'item-linha' },
+      // partes que já saíram (`ate`) ficam guardadas para o histórico, mas não aparecem aqui
+      w.itens.filter((it) => !it.ate).map((it, i, atuais) => h('div', { class: 'item-linha' },
         h('input', { class: 'entrada', type: 'text', value: it.nome, placeholder: `Parte ${i + 1}`, onInput: (e) => (it.nome = e.target.value) }),
-        h('button', { class: 'mini-btn', 'aria-label': 'Remover', disabled: w.itens.length <= 1, onClick: () => { w.itens.splice(i, 1); desenhar(); } }, svg(ICONES.x)))),
-      h('div', null, h('button', { class: 'btn-texto', onClick: () => { w.itens.push({ nome: '' }); desenhar(); } }, svg(ICONES.mais), 'parte')));
+        h('button', { class: 'mini-btn', 'aria-label': 'Remover', disabled: atuais.length <= 1, onClick: () => { removerParte(w, it); desenhar(); } }, svg(ICONES.x)))),
+      h('div', null, h('button', { class: 'btn-texto', onClick: () => { w.itens.push(w.criadoEm ? { nome: '', desde: hojeISO() } : { nome: '' }); desenhar(); } }, svg(ICONES.mais), 'parte')));
   }
   if (w.tipo === 'simnao') {
     return h('div', { class: 'bloco' },
@@ -138,6 +139,16 @@ function configTipo(w, desenhar) {
     h('label', { class: 'alternar' }, h('input', { type: 'checkbox', checked: !!w.nota, onChange: (e) => (w.nota = e.target.checked) }), 'Campo de anotação ("o que você fez?")'));
 }
 
+/**
+ * Tirar uma parte de um hábito que já existia não apaga: ela sai a partir de hoje (`ate`),
+ * e os dias passados continuam contando com ela. Parte nova (sem id ou que entrou hoje) sai de vez.
+ */
+function removerParte(w, it) {
+  const hoje = hojeISO();
+  if (!it.id || !w.criadoEm || w.criadoEm >= hoje || it.desde === hoje) w.itens.splice(w.itens.indexOf(it), 1);
+  else it.ate = hoje;
+}
+
 function validar(w) {
   if (!w.nome?.trim()) return 'Dê um nome ao hábito.';
   if (w.tipo === 'numero') {
@@ -147,7 +158,7 @@ function validar(w) {
       for (const m of w.metricas) if (!(m.vale > 0)) return 'Diga quanto vale cada unidade de cada métrica.';
     } else for (const m of w.metricas) if (!(m.meta > 0)) return 'Toda métrica precisa de uma meta maior que zero.';
   }
-  if (w.tipo === 'checklist' && !w.itens.some((i) => i.nome.trim())) return 'Dê nome a pelo menos uma parte.';
+  if (w.tipo === 'checklist' && !w.itens.some((i) => !i.ate && i.nome.trim())) return 'Dê nome a pelo menos uma parte.';
   if (w.tipo === 'niveis' && !w.niveis.some((n) => n.nome.trim())) return 'Dê nome a pelo menos um nível.';
   return null;
 }

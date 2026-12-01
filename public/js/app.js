@@ -5,7 +5,7 @@ import {
 import {
   progresso, prog, okDia, ativos, inicioHabito, ofensivaHabito, recordeHabito, notaDia, okGeral, inicioGeral,
   ofensivaGeral, ofensivaGeralSe, recordeGeral, diasPerfeitos, pctHabito, descricaoMeta, detalheValor, fmtMetrica, rolarTodos, limparCache, valorDe,
-  ehSoma, parcela, totalSoma, metricaTotal,
+  ehSoma, parcela, totalSoma, metricaTotal, itensNoDia,
 } from './habitos.js';
 import { S, carregar, definirRender, render, mudar, avisar, temPendencia } from './store.js';
 import { proverbioDoDia } from './proverbios.js';
@@ -459,7 +459,7 @@ function definir(hab, fn) {
 function cardHabito(hab) {
   const e = S.estado;
   const v = valorDe(e, hab, S.dia);
-  const r = progresso(hab, v);
+  const r = progresso(hab, v, S.dia);
   const k = ofensivaHabito(e, hab, S.hoje);
   const corpo =
     hab.tipo === 'numero' ? corpoNumero(hab, v)
@@ -676,7 +676,8 @@ setInterval(() => {
 
 // ---------- tipo checklist ----------
 function corpoChecklist(hab, v) {
-  return h('div', { class: 'chk-lista' }, hab.itens.map((it) => {
+  // só as partes que valiam no dia aberto (voltar no tempo mostra as antigas)
+  return h('div', { class: 'chk-lista' }, itensNoDia(hab, S.dia).map((it) => {
     const on = !!v?.[it.id];
     return h('button', { class: `chk ${on ? 'on' : ''}`, 'aria-pressed': String(on), onClick: () => definir(hab, (o) => ({ ...o, [it.id]: !on })) },
       h('span', { class: 'caixa' }, svg(ICONES.check)), it.nome);
@@ -985,7 +986,7 @@ $('#ano').addEventListener('mouseover', (ev) => {
     const hab = e.habitos.find((x) => x.id === c.dataset.h);
     if (!hab) return;
     const v = valorDe(e, hab, d);
-    const r = progresso(hab, v);
+    const r = progresso(hab, v, d);
     linha = `${r.descanso ? 'descanso' : pct(r.p)} · ${detalheValor(hab, v)}`;
   }
   dica.replaceChildren(h('b', null, titulo), h('span', null, linha));
