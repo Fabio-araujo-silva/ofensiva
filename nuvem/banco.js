@@ -1,0 +1,89 @@
+// Banco da versão online (Postgres/Neon). O modo local (npm start) não usa nada daqui.
+import pg from 'pg';
+
+pg.types.setTypeParser(20, (v) => Number(v)); // BIGINT/COUNT(*) como número
+
+const MIGRACAO = `
+CREATE TABLE IF NOT EXISTS usuarios (
+  id SERIAL PRIMARY KEY,
+  sub TEXT UNIQUE,
+  email TEXT UNIQUE NOT NULL,
+  nome TEXT,
+  foto TEXT,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+  primeiro_login TIMESTAMPTZ,
+  ultimo_acesso TIMESTAMPTZ
+);
+CREATE TABLE IF NOT EXISTS estados (
+  usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+  rev INTEGER NOT NULL,
+  estado JSONB NOT NULL,
+  atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS estados_historico (
+  id BIGSERIAL PRIMARY KEY,
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  rev INTEGER NOT NULL,
+  estado JSONB NOT NULL,
+  motivo TEXT NOT NULL,
+  em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS estados_historico_usuario ON estados_historico(usuario_id, em DESC);
+CREATE TABLE IF NOT EXISTS acessos (
+  id BIGSERIAL PRIMARY KEY,
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  em TIMESTAMPTZ NOT NULL DEFAULT now(),
+  como TEXT NOT NULL,
+  pais TEXT,
+  regiao TEXT,
+  cidade TEXT,
+  navegador TEXT,
+  dispositivo TEXT
+);
+CREATE INDEX IF NOT EXISTS acessos_em ON acessos(em DESC);
+`;
+
+let pool = null;
+let pronto = null;
+
+export function banco() {
+  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL não configurada');
+  pool ??= new pg.Pool({
+    connectionString: process.env.DATABASE_URL,
+    max: Number(process.env.OFENSIVA_PG_CONEXOES) || 3, // cada função da Vercel tem o próprio pool
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 10_000,
+    ssl: /sslmode=disable/.test(process.env.DATABASE_URL) ? false : { rejectUnauthorized: true },
+  });
+  pronto ??= (async () => {
+    const c = await pool.connect();
+    try {
+      await c.query('SELECT pg_advisory_lock(4848)');
+      await c.query(MIGRACAO);
+    } finally {
+      await c.query('SELECT pg_advisory_unlock(4848)').catch(() => {});
+      c.release();
+    }
+  })().catch((e) => {
+    pronto = null;
+    throw e;
+  });
+  return pronto.then(() => pool);
+}
+
+/** Roda f dentro de uma transação. */
+export async function transacao(f) {
+  const p = await banco();
+  const c = await p.connect();
+  try {
+    await c.query('BEGIN');
+    const r = await f(c);
+    await c.query('COMMIT');
+    return r;
+  } catch (e) {
+    await c.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    c.release();
+  }
+}
