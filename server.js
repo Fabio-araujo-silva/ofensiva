@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
+import { medir, perda, total } from './lib/medir.js';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 try {
@@ -73,23 +74,6 @@ const hojeLocal = () => {
 };
 const carimbo = () => new Date().toISOString().replace(/[:.]/g, '-');
 const existe = (arq) => fs.access(arq).then(() => true, () => false);
-
-function medir(estado) {
-  let registros = 0;
-  for (const d of Object.values(estado?.dias || {})) registros += Object.keys(d || {}).length;
-  let assuntos = 0, subtopicos = 0, vistos = 0;
-  for (const m of estado?.materias || []) {
-    for (const a of m.assuntos || []) {
-      assuntos++;
-      for (const st of a.subtopicos || []) { subtopicos++; if (st.visto) vistos++; }
-    }
-  }
-  const n = (k) => (Array.isArray(estado?.[k]) ? estado[k].length : 0);
-  return { habitos: n('habitos'), registros, materias: n('materias'), assuntos, subtopicos, vistos, semanais: n('semanais'), todos: n('todos'), sessoes: n('sessoes') };
-}
-const total = (m) => Object.values(m).reduce((a, b) => a + b, 0);
-/** Quantos "itens" sumiram de um estado para o outro (só conta o que diminuiu). */
-const perda = (a, n) => Object.keys(a).reduce((s, k) => s + Math.max(0, a[k] - n[k]), 0);
 
 async function podar(pasta, prefixo, manter) {
   const arqs = (await fs.readdir(pasta)).filter((f) => f.startsWith(prefixo)).sort();
