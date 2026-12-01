@@ -1,4 +1,5 @@
 // Ajustes, editor de hábito e "novo hábito".
+import { blocoConta, NUVEM } from './nuvem.js';
 import { h, svg, ICONES, uid, numeroLivre, hojeISO, fmt } from './util.js';
 import { S, mudar, render, abrirModal, avisar, botaoConfirmar, copiaRecuperavel, restaurarRecuperavel, descartarRecuperavel } from './store.js';
 import { TIPOS, PALETA, instanciar, descricaoMeta, normalizar } from './habitos.js';
@@ -264,6 +265,7 @@ export function abrirAjustes() {
     const rotLimiar = h('b', null, `${limiarAtual}%`);
 
     corpo.replaceChildren(
+      NUVEM && blocoConta(S.conta),
       h('div', { class: 'bloco' },
         h('h4', null, 'Você'),
         h('div', { class: 'campo' }, h('label', null, 'Como o Claudinho te chama'),
@@ -292,9 +294,9 @@ export function abrirAjustes() {
         h('div', { class: 'linha' }, h('h4', { class: 'cresce' }, 'Claudinho (Claude API)'),
           h('span', { class: `status-chave ${S.claude.configurada ? 'ok' : 'nao'}` }, S.claude.configurada ? '● chave configurada' : '○ modo offline')),
         h('label', { class: 'alternar' }, h('input', { type: 'checkbox', checked: e.perfil.claudinho !== false, onChange: (ev) => mudar((st) => (st.perfil.claudinho = ev.target.checked)) }), 'Mostrar o Claudinho flutuando'),
-        h('div', { class: 'linha' }, chave, h('button', { class: 'btn-secundario', onClick: () => chave.value.trim() && salvarChave(chave.value.trim()) }, 'Salvar chave')),
-        S.claude.configurada && h('div', null, botaoConfirmar('remover chave salva no app', 'clique de novo para remover', () => salvarChave(''), 'btn-texto btn-perigo')),
-        h('p', { class: 'ajuda' }, `A chave fica só neste computador (dados/segredos.json ou .env) e as chamadas saem do servidor local. Modelo: ${S.claude.modelo || 'claude-opus-5-5'}. Sem chave, o Claudinho usa frases prontas.`)),
+        !NUVEM && h('div', { class: 'linha' }, chave, h('button', { class: 'btn-secundario', onClick: () => chave.value.trim() && salvarChave(chave.value.trim()) }, 'Salvar chave')),
+        !NUVEM && S.claude.configurada && h('div', null, botaoConfirmar('remover chave salva no app', 'clique de novo para remover', () => salvarChave(''), 'btn-texto btn-perigo')),
+        NUVEM ? h('p', { class: 'ajuda' }, 'Na versão online o Claudinho usa frases prontas. Com a chave da Claude, ele lê o seu dia no app do PC (npm start).') : h('p', { class: 'ajuda' }, `A chave fica só neste computador (dados/segredos.json ou .env) e as chamadas saem do servidor local. Modelo: ${S.claude.modelo || 'claude-opus-5-5'}. Sem chave, o Claudinho usa frases prontas.`)),
 
       (() => {
         const c = copiaRecuperavel();

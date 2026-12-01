@@ -1308,3 +1308,20 @@ body.no-passado .nav-dia-data { color: var(--fogo); }
   .btn-texto { padding: 8px 13px; }
   .mini-btn { width: 36px; height: 36px; }
 }
+
+/* ---------- versão online: entrar com Google e conta ---------- */
+.tela-entrar { min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+.entrar-cartao {
+  width: min(100%, 400px); padding: 36px 28px 28px; border-radius: var(--raio); text-align: center;
+  background: var(--reflexo), var(--painel); border: 1px solid var(--borda); box-shadow: var(--brilho), var(--sombra);
+  display: grid; justify-items: center; gap: 14px;
+}
+.entrar-fogo { width: 56px; height: 56px; }
+.entrar-fogo svg { width: 100%; height: 100%; }
+.entrar-cartao h1 { margin: 0; font-size: 2rem; font-weight: 900; letter-spacing: -.02em; }
+.entrar-frase { margin: 0; color: var(--suave); line-height: 1.5; }
+.btn-google { display: inline-flex; align-items: center; gap: 10px; margin-top: 6px; }
+.btn-google svg { background: #fff; border-radius: 50%; padding: 2px; }
+.entrar-nota { margin: 4px 0 0; font-size: .85rem; }
+.conta-linha { align-items: center; gap: 12px; }
+.conta-foto { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; }

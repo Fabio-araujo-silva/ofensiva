@@ -1,6 +1,7 @@
 // Estado global, gravação no servidor, avisos e modais.
 import { h, hojeISO, ICONES, svg } from './util.js';
 import { normalizar } from './habitos.js';
+import { apiFetch, chaveLocal, NUVEM, SemLogin } from './nuvem.js';
 
 export const S = {
   estado: null,
@@ -9,6 +10,7 @@ export const S = {
   dia: hojeISO(), // dia aberto no registro
   ano: new Date().getFullYear(),
   claude: { configurada: false, modelo: '' },
+  conta: null, // versão online: { email, nome, foto, admin }
 };
 
 let renderizar = () => {};
@@ -24,14 +26,16 @@ let emVoo = false;
 let sujo = false;
 let filaMut = []; // mutações aplicadas localmente e ainda não confirmadas
 let forcarProximo = false; // redução intencional (excluir/importar): o servidor não deve barrar
+let semLogin = false; // online: o token venceu — para de tentar até entrar de novo
 export const temPendencia = () => sujo || emVoo;
 
 // Cópias de segurança no navegador
+// online, cada conta tem as próprias cópias (chaveLocal acrescenta o e-mail)
 const LS_PENDENTE = 'ofensiva.naoSalvo'; // estado atual até o servidor confirmar
 const LS_RECUPERAVEL = 'ofensiva.recuperavel'; // versão que não deu para reaplicar sozinha (fica em Ajustes)
-const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
-const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
-const lsDel = (k) => { try { localStorage.removeItem(k); } catch {} };
+const lsSet = (k, v) => { try { localStorage.setItem(chaveLocal(k), JSON.stringify(v)); return true; } catch { return false; } };
+const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(chaveLocal(k)) || 'null'); } catch { return null; } };
+const lsDel = (k) => { try { localStorage.removeItem(chaveLocal(k)); } catch {} };
 const guardarPendente = () => lsSet(LS_PENDENTE, { rev: S.rev, estado: S.estado, quando: Date.now() });
 const limparPendente = () => lsDel(LS_PENDENTE);
 function guardarRecuperavel(estado, motivo) {
@@ -61,9 +65,11 @@ export function restaurarRecuperavel() {
 const temDados = (e) => !!e && (e.habitos?.length || Object.keys(e.dias || {}).length || e.materias?.length || e.todos?.length || e.semanais?.length);
 
 async function buscarServidor() {
-  const r = await fetch('/api/estado', { cache: 'no-store' });
+  const r = await apiFetch('/api/estado', { cache: 'no-store' });
+  if (r.status === 401) throw new SemLogin();
   const j = await r.json();
   S.claude = j.claude || S.claude;
+  S.conta = j.conta || null;
   return j;
 }
 
@@ -107,11 +113,20 @@ async function enviar() {
   forcarProximo = false;
   let atraso = 300;
   try {
-    const r = await fetch('/api/estado', {
+    const r = await apiFetch('/api/estado', {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ rev: S.rev, estado: S.estado, forcar }),
     });
+    if (r.status === 401) {
+      // o login venceu (30 dias): guarda o que falta salvar e pede pra entrar de novo
+      filaMut = [...enviando, ...filaMut];
+      sujo = true;
+      semLogin = true;
+      guardarPendente();
+      avisar('Sua sessão venceu. Entre de novo: o que você mudou está guardado neste navegador.', 8000);
+      return;
+    }
     const j = await r.json();
     if (r.status === 409) {
       const muts = [...enviando, ...filaMut];
@@ -163,7 +178,7 @@ async function enviar() {
     avisouFalha = true;
   } finally {
     emVoo = false;
-    if (sujo) {
+    if (sujo && !semLogin) {
       clearTimeout(timer);
       timer = setTimeout(enviar, atraso);
     }
@@ -172,8 +187,10 @@ async function enviar() {
 
 addEventListener('beforeunload', () => {
   if (!sujo) return;
-  const blob = new Blob([JSON.stringify({ rev: S.rev, estado: S.estado, forcar: forcarProximo })], { type: 'application/json' });
-  navigator.sendBeacon('/api/estado', blob);
+  const corpo = JSON.stringify({ rev: S.rev, estado: S.estado, forcar: forcarProximo });
+  // online o envio precisa do token, e o sendBeacon não manda cabeçalho: fetch com keepalive
+  if (NUVEM) apiFetch('/api/estado', { method: 'PUT', keepalive: true, headers: { 'content-type': 'application/json' }, body: corpo }).catch(() => {});
+  else navigator.sendBeacon('/api/estado', new Blob([corpo], { type: 'application/json' }));
 });
 
 /**

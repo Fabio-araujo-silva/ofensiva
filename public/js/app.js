@@ -8,6 +8,7 @@ import {
   ehSoma, parcela, totalSoma, metricaTotal, itensNoDia,
 } from './habitos.js';
 import { S, carregar, definirRender, render, mudar, avisar, temPendencia } from './store.js';
+import { registrarEntrada, SemLogin, telaEntrar } from './nuvem.js';
 import { proverbioDoDia } from './proverbios.js';
 import { horoscopoDoDia, leituraOffline } from './horoscopo.js';
 import { renderSemana, rolarSemanais } from './semana.js';
@@ -1096,10 +1097,13 @@ async function iniciar() {
   });
   try {
     await carregar();
-  } catch {
+  } catch (e) {
+    // versão online sem login: tela de entrar com Google
+    if (e instanceof SemLogin) return telaEntrar();
     document.body.replaceChildren(h('div', { class: 'vazio-estado' }, h('h2', null, 'Não consegui falar com o servidor.'), h('p', null, 'Rode "npm start" na pasta do projeto e recarregue.')));
     return;
   }
+  registrarEntrada();
   rolarTodos(S.estado, S.hoje);
   rolarSemanais(S.estado, S.hoje);
   iniciarClaudinho({ contexto: contextoClaudinho, temChave: () => S.claude.configurada });
