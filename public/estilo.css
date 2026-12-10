@@ -1031,7 +1031,8 @@ button.semana-dia:hover .semana-bola { outline: 2px solid var(--borda-forte); ou
    aba matérias
    ===================================================================== */
 .materias-vista { display: none; }
-body.vista-materias .painel-dia, body.vista-materias .ano { display: none; }
+body.vista-materias .painel-dia, body.vista-materias .ano,
+body.vista-agenda .painel-dia, body.vista-agenda .ano { display: none; }
 body.vista-materias .materias-vista { display: block; max-width: 1100px; width: 100%; margin: 0 auto; }
 .mt-intro { margin: -6px 0 14px; }
 .mt-nova { margin-bottom: 16px; }
@@ -1106,7 +1107,7 @@ body.vista-materias .materias-vista { display: block; max-width: 1100px; width: 
 .nav-tempo.passado { background: rgba(255, 154, 60, .13); box-shadow: inset 0 0 0 1px rgba(255, 154, 60, .55); }
 .nav-tempo.passado .nt-dia b { color: var(--fogo); }
 .nav-tempo.passado .nt-dia:hover, .nav-tempo.passado .nt-seta:hover { background: rgba(255, 154, 60, .16); }
-body.vista-materias .nav-tempo { display: none; }
+body.vista-materias .nav-tempo, body.vista-agenda .nav-tempo { display: none; }
 body.no-passado .nav-dia-data { color: var(--fogo); }
 .aviso-passado { margin: -4px 0 14px; padding: 10px 15px; border-radius: 18px; font-size: 13px; font-weight: 600; color: var(--suave); background: rgba(255, 154, 60, .08); border: 1px dashed rgba(255, 154, 60, .4); }
 .aviso-passado b { color: var(--fogo); font-weight: 800; }
@@ -1127,6 +1128,121 @@ body.no-passado .nav-dia-data { color: var(--fogo); }
 .sd-form .rot { font-weight: 800; font-size: 13px; color: var(--suave); }
 .sd-form .sd-min { width: 104px; }
 .sd-form .btn-primario { padding: 9px 18px; }
+
+/* =====================================================================
+   aba agenda: calendário de eventos + filmes pra assistir
+   ===================================================================== */
+.agenda-vista { display: none; }
+body.vista-agenda .agenda-vista { display: flex; flex-direction: column; gap: 16px; max-width: 1100px; width: 100%; margin: 0 auto; }
+body.vista-agenda .agenda-vista > .cabecalho-secao { margin-bottom: -2px; }
+.ag-grade { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.ag-lado { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.agenda-vista h3 { margin: 0; font-size: 17px; font-weight: 900; }
+.agenda-vista h4 { margin: 0; font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; color: var(--apagado); }
+
+/* calendário */
+.ag-cal { display: flex; flex-direction: column; gap: 10px; }
+.ag-cal-cab { display: flex; align-items: center; gap: 8px; }
+.ag-mes { min-width: 150px; text-align: center; text-transform: capitalize; }
+.ag-mes span { color: var(--apagado); font-weight: 800; }
+.ag-semana, .ag-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.ag-semana span { text-align: center; font-size: 11.5px; font-weight: 900; color: var(--apagado); }
+.ag-cel {
+  min-height: 84px; padding: 6px; border-radius: 12px; display: flex; flex-direction: column; align-items: stretch; gap: 3px; text-align: left;
+  background: var(--painel2); border: 1px solid var(--borda); transition: border-color .2s, background .2s;
+}
+.ag-cel:hover { border-color: var(--borda-forte); }
+.ag-cel.fora { opacity: .38; }
+.ag-cel.passado:not(.tem) .ag-num { color: var(--apagado); }
+.ag-cel.sel { border-color: var(--fogo); background: rgba(255, 154, 60, .08); box-shadow: 0 0 0 3px rgba(255, 154, 60, .14); }
+.ag-num { font-weight: 900; font-size: 13px; line-height: 1.2; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; }
+.ag-cel.hoje .ag-num { color: #1f1002; background: linear-gradient(180deg, #ffb45e, #ff8a2a); }
+.ag-itens { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ag-item {
+  --c: #888; font-size: 11px; font-weight: 800; line-height: 1.35; padding: 1px 5px; border-radius: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: color-mix(in srgb, var(--c) 22%, transparent); color: color-mix(in srgb, var(--c) 70%, white); border-left: 2px solid var(--c);
+}
+.ag-item.visto { opacity: .65; }
+.ag-mais { font-size: 10.5px; font-weight: 900; color: var(--suave); padding-left: 4px; }
+
+/* dia escolhido */
+.ag-dia { display: flex; flex-direction: column; gap: 12px; }
+.ag-dia-cab { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.ag-dia-cab h3::first-letter { text-transform: uppercase; }
+.ag-rel { font-size: 12.5px; font-weight: 800; color: var(--suave); padding: 2px 9px; border-radius: 999px; background: var(--painel2); }
+.ag-rel.hoje { color: #1f1002; background: var(--fogo); }
+.ag-rel.passado { color: var(--apagado); }
+.ag-evs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ag-ev { --c: #888; display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; border-radius: 13px; background: var(--painel2); border: 1px solid var(--borda); border-left: 3px solid var(--c); }
+.ag-cor { width: 14px; height: 14px; margin-top: 6px; border-radius: 50%; flex: none; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 25%, transparent); }
+.ag-filme-ic { font-size: 16px; line-height: 1.6; }
+.ag-ev-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ag-ev-titulo { width: 100%; font-weight: 800; font-size: 14.5px; background: transparent; border: 1px solid transparent; border-radius: 7px; padding: 1px 5px; margin-left: -5px; }
+.ag-ev-titulo:focus { outline: none; border-color: var(--borda-forte); background: var(--painel); }
+.ag-ev-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; font-weight: 700; color: var(--suave); }
+.ag-ev-meta input[type=date], .ag-ev-meta input[type=time] { background: transparent; border: 1px solid var(--borda); border-radius: 7px; padding: 1px 5px; font-size: 12px; color: var(--suave); }
+.ag-ev-rep { color: var(--apagado); }
+.ag-anual { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; color: var(--suave); cursor: pointer; white-space: nowrap; }
+.ag-anual input { accent-color: var(--fogo); }
+.ag-apagar { flex: none; font-size: 16px; color: var(--apagado); }
+.ag-apagar:hover { color: var(--perigo); }
+.ag-form { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; border-top: 1px dashed var(--borda); }
+.ag-form .linha:first-child { padding-top: 8px; }
+.ag-form .entrada { padding: 10px 12px; }
+.ag-form-extra .ag-data { flex: 1 1 150px; }
+.ag-form-extra .ag-hora { flex: 0 1 110px; }
+
+/* vem aí / já aconteceu */
+.ag-listas { display: flex; flex-direction: column; gap: 8px; }
+.ag-ul { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ag-li { --c: #888; width: 100%; display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; grid-template-areas: 'c t r' 'c q r'; column-gap: 10px; align-items: center; text-align: left; padding: 6px 8px; border-radius: 10px; }
+.ag-li:hover { background: var(--painel2); }
+.ag-li i { grid-area: c; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.ag-li-tit { grid-area: t; font-weight: 800; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-li-quando { grid-area: q; font-size: 12px; font-weight: 700; color: var(--apagado); }
+.ag-li-rel { grid-area: r; font-size: 12px; font-weight: 900; color: var(--fogo); white-space: nowrap; }
+.ag-ul.passados .ag-li-rel { color: var(--apagado); }
+
+/* filmes */
+.ag-filmes { display: flex; flex-direction: column; gap: 12px; }
+.ag-filmes-cab { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.fm-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.fm { --m: #d6a6e6; display: flex; align-items: center; gap: 9px; padding: 5px 6px; border-radius: 10px; }
+.fm:hover { background: var(--painel2); }
+.fm .caixa { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--borda-forte); display: grid; place-items: center; flex: none; transition: all .2s; }
+.fm .caixa .ic { width: 12px; height: 12px; opacity: 0; color: #121214; }
+.fm .caixa:hover .ic { opacity: .4; color: var(--texto); }
+.fm.visto .caixa { background: var(--m); border-color: var(--m); }
+.fm.visto .caixa .ic { opacity: 1; color: #121214; }
+.fm-nome { flex: 1; min-width: 0; font-weight: 700; font-size: 14.5px; cursor: text; overflow-wrap: anywhere; }
+.fm.visto .fm-nome { color: var(--suave); }
+.fm-quando { font-size: 12px; font-weight: 800; color: var(--suave); white-space: nowrap; padding: 2px 8px; border-radius: 999px; background: var(--painel2); }
+.fm-quando.atrasado { color: var(--fogo); }
+.fm-data { width: 30px; flex: none; background: transparent; border: 1px solid var(--borda); border-radius: 8px; padding: 3px; color: var(--suave); font-size: 12px; cursor: pointer; }
+.fm-data::-webkit-datetime-edit { display: none; }
+.fm-data:hover { border-color: var(--borda-forte); }
+.fm-estrelas { display: inline-flex; }
+.fm-estrelas button { font-size: 15px; line-height: 1; padding: 0 1px; color: rgba(255, 255, 255, .18); }
+.fm-estrelas button.on { color: #f0dc82; }
+.fm-estrelas:hover button { color: #f0dc82; }
+.fm-estrelas button:hover ~ button { color: rgba(255, 255, 255, .18); }
+.fm-vistos { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.fm-vistos .fm-lista { align-self: stretch; }
+
+@media (max-width: 900px) {
+  .ag-grade { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .ag-cal { padding: 14px 10px; }
+  .ag-semana, .ag-dias { gap: 3px; }
+  .ag-cel { min-height: 50px; padding: 4px 2px; align-items: center; border-radius: 10px; }
+  .ag-num { width: 22px; height: 22px; font-size: 12px; }
+  /* no celular os eventos viram pontinhos coloridos; o nome aparece no cartão do dia */
+  .ag-itens { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 3px; }
+  .ag-item { width: 6px; height: 6px; padding: 0; border: 0; border-radius: 50%; font-size: 0; background: var(--c); }
+  .ag-mais { font-size: 9px; padding: 0; line-height: 6px; }
+  .ag-mes { min-width: 0; flex: 1; }
+}
 
 /* =====================================================================
    movimento ao rolar
@@ -1196,11 +1312,11 @@ body.no-passado .nav-dia-data { color: var(--fogo); }
   /* topo: só a marca, o dia aberto, a chama e os ajustes */
   .topo { top: calc(8px + var(--seguro-t)); width: calc(100% - 20px); min-height: 52px; margin-top: 8px; padding: 6px 7px 6px 14px; gap: 8px; }
   .marca > span:last-child { display: none; }
-  body.vista-materias .marca > span:last-child { display: inline; }
+  body.vista-materias .marca > span:last-child, body.vista-agenda .marca > span:last-child { display: inline; }
   .nav-tempo { margin: 0 auto; min-width: 0; }
   .nt-dia { padding: 4px 6px; overflow: hidden; }
   .topo-dir { margin-left: 0; gap: 8px; }
-  body.vista-materias .topo-dir { margin-left: auto; }
+  body.vista-materias .topo-dir, body.vista-agenda .topo-dir { margin-left: auto; }
 
   /* barra de abas: cápsula de vidro flutuante no rodapé + o pomodoro como botão irmão */
   .topo-nav {

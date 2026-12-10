@@ -283,6 +283,8 @@ export function normalizar(e) {
   e.semanais = Array.isArray(e.semanais) ? e.semanais : [];
   e.materias = Array.isArray(e.materias) ? e.materias : [];
   for (const m of e.materias) m.assuntos = Array.isArray(m.assuntos) ? m.assuntos : [];
+  e.eventos = Array.isArray(e.eventos) ? e.eventos.filter((ev) => ev && /^\d{4}-\d{2}-\d{2}$/.test(ev.dia)) : [];
+  e.filmes = Array.isArray(e.filmes) ? e.filmes.filter((f) => f && f.titulo) : [];
   e.sessoes = Array.isArray(e.sessoes) ? e.sessoes.map(detalharSessao) : [];
   e.pomodoro = { config: {}, timer: null, ciclo: 0, cicloDia: null, proxima: 'foco', tag: null, assunto: null, ...(e.pomodoro || {}) };
   return e;

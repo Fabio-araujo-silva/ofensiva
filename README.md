@@ -21,6 +21,7 @@ Rastreador de hábitos **local**, em tema escuro, com ofensivas no estilo Duolin
 - **Estéticas por matéria**: Chinês (vermelho e dourado, mostrador com as 12 horas chinesas 子丑寅卯…, 专注/休息), Matemática (papel quadriculado e ∑∫π flutuando), Código/IA (terminal neon), Bio/DNA (A·T·C·G) e Visualização (cores vivas). O tema é escolhido automaticamente pelo nome da matéria e dá pra trocar.
 - **Visual de vidro líquido, pensado primeiro para o celular**: no celular o menu vira uma barra de abas flutuante no rodapé (que se recolhe ao descer) e as janelas viram folhas que sobem; no computador fica uma cápsula no topo, com uma lente que desliza até a seção da vez. Ao rolar, os cartões sobem e aparecem e o fundo de luz desliza devagar. Tudo foi medido para rodar a 60 fps num notebook com Intel UHD, inclusive com a aceleração de hardware do Chrome desligada.
 - **Matérias**: uma aba (`#materias`) para organizar cada matéria da faculdade em assuntos e subtópicos, marcando o que já viu. Colar uma lista cria vários de uma vez (útil para copiar a ementa). O 🍅 de um assunto abre o modo foco direto nele.
+- **Agenda**: uma aba (`#agenda`) com o calendário do mês para anotar eventos importantes, tanto os que vêm ("em 12 dias") quanto os que já aconteceram ("há 2 anos"), com hora opcional e repetição anual para aniversários. Junto fica a lista de **filmes pra assistir**: dá pra marcar um dia (ele aparece no calendário), marcar como assistido e dar nota de 1 a 5 ★.
 - **Horóscopo chinês do dia**: seu animal e elemento pelo ano de nascimento (o ano vira no 立春, ~4/fev); o pilar do dia (干支); as relações tradicionais entre o animal do dia e o seu (六合, 三合, 冲, 刑, 害); e a interação dos cinco elementos. Com chave da API, o Claudinho escreve a leitura do dia ligando com os seus hábitos.
 - **Provérbio chinês do dia**: hanzi, pinyin, tradução e uma lição pra levar pra vida. Tem o modo "tentar ler primeiro", que borra o pinyin e a tradução até você clicar.
 - **Claudinho**: um mini Claude que passeia pela tela. Ele reage quando você fecha um hábito ou garante a ofensiva, e você pode conversar com ele. Com uma chave da API da Anthropic ele lê o seu dia e responde de forma específica; sem chave, usa frases prontas.
@@ -95,6 +96,7 @@ public/
   js/movimento.js    movimento ao rolar: menu com lente, fundo que desliza, cartões que surgem
   js/temas.js        estéticas do modo foco por matéria
   js/materias.js     aba de matérias, assuntos e subtópicos
+  js/agenda.js       aba agenda: calendário de eventos e filmes pra assistir
   js/horoscopo.js    calendário 干支 e relações do horóscopo chinês
   js/proverbios.js   70+ provérbios com pinyin e tradução
   js/sugestoes.js    sugestões do onboarding

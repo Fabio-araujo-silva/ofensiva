@@ -14,6 +14,7 @@ import { horoscopoDoDia, leituraOffline } from './horoscopo.js';
 import { renderSemana, rolarSemanais } from './semana.js';
 import { renderFoco, renderPilula, abrirFoco, alvoPomodoro, materia, sessoesDoDia, resumoHojePorMateria, temaAtual, abrirSessoesDoDia } from './pomodoro.js';
 import { renderMaterias } from './materias.js';
+import { renderAgenda, proximosEventos, relativo, aoVirarDia } from './agenda.js';
 import { temaDe } from './temas.js';
 import { iniciarClaudinho, reagir, mostrarClaudinho } from './claudinho.js';
 import { confete, som, celebrarOfensiva } from './efeitos.js';
@@ -53,6 +54,7 @@ function renderTudo() {
   renderSemana();
   renderAno();
   renderMaterias();
+  renderAgenda();
   renderFoco();
   renderPilula();
   renderBotaoPomodoro();
@@ -369,7 +371,7 @@ function irPara(d, { rolar = false } = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '') || d > S.hoje) return;
   S.dia = d;
   render();
-  if (!rolar || document.body.classList.contains('vista-materias')) return;
+  if (!rolar || document.body.classList.contains('vista-materias') || document.body.classList.contains('vista-agenda')) return;
   const r = $('#registro').getBoundingClientRect();
   if (r.top > innerHeight - 140 || r.bottom < 90) $('#registro').scrollIntoView({ behavior: 'smooth' });
 }
@@ -1008,7 +1010,7 @@ $('#ano').addEventListener('click', (ev) => {
 });
 
 // =====================================================================
-// vistas: "hoje" (padrão) e "matérias" (#materias)
+// vistas: "hoje" (padrão), "matérias" (#materias) e "agenda" (#agenda)
 // =====================================================================
 /** Botão "Pomodoro" do topo: vira um mini relógio na cor da matéria quando o timer está rodando. */
 function renderBotaoPomodoro() {
@@ -1028,8 +1030,8 @@ function renderBotaoPomodoro() {
 }
 
 function aplicarVista() {
-  const materias = location.hash === '#materias';
-  document.body.classList.toggle('vista-materias', materias);
+  document.body.classList.toggle('vista-materias', location.hash === '#materias');
+  document.body.classList.toggle('vista-agenda', location.hash === '#agenda');
   aposDesenhar(); // a aba ativa e a lente do menu acompanham a vista e a seção que está na tela
 }
 
@@ -1066,6 +1068,10 @@ function contextoClaudinho() {
     estudoHojePorMateria: resumoHojePorMateria() || 'nada ainda',
     pomodoroRodando: e.pomodoro.timer ? `${e.pomodoro.timer.fase}${e.pomodoro.timer.tag ? ' de ' + (materia(e.pomodoro.timer.tag)?.nome || '') : ''}` : null,
     proverbioDoDia: `${p.h} (${p.p}) — ${p.sent}`,
+    agenda: {
+      proximosEventos: proximosEventos(e, d, 4).map((x) => `${x.ev.titulo} (${relativo(x.quando, d)})`),
+      filmesNaFila: e.filmes.filter((f) => !f.visto).length,
+    },
   };
 }
 
@@ -1076,6 +1082,7 @@ function verificarDia() {
   const agora = hojeISO();
   if (agora === S.hoje) return;
   const estavaHoje = S.dia === S.hoje;
+  aoVirarDia(S.hoje, agora);
   S.hoje = agora;
   if (estavaHoje) S.dia = agora;
   if (S.ano < new Date().getFullYear()) S.ano = new Date().getFullYear();
@@ -1091,8 +1098,9 @@ async function iniciar() {
   addEventListener('hashchange', () => {
     aplicarVista();
     renderMaterias();
+    renderAgenda();
     const alvo = location.hash.slice(1);
-    if (alvo === 'materias' || !alvo) window.scrollTo({ top: 0 });
+    if (alvo === 'materias' || alvo === 'agenda' || !alvo) window.scrollTo({ top: 0 });
     else document.getElementById(alvo)?.scrollIntoView({ behavior: 'smooth' });
   });
   try {

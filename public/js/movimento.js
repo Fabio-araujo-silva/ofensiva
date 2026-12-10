@@ -37,6 +37,7 @@ export function atualizarNav() {
   const { abas, secoes, pos } = medidas;
   let ativa;
   if (corpo.classList.contains('vista-materias')) ativa = abas.querySelector('a[href="#materias"]');
+  else if (corpo.classList.contains('vista-agenda')) ativa = abas.querySelector('a[href="#agenda"]');
   else {
     // a seção "da vez" é a última cujo topo já passou de ~1/3 da tela
     const linha = scrollY + innerHeight * 0.36;

@@ -76,6 +76,22 @@ const semanais = [
   { id: 's4', texto: 'Marcar médico', feito: false, semana: seg, acumular: false, adiada: 0, criado: 4 },
 ];
 
+// agenda: eventos passados e futuros (um anual) + filmes na fila e assistidos
+const eventos = [
+  { id: 'ev1', titulo: 'Prova de Cálculo I', dia: somaDias(hoje, 6), hora: '08:00', anual: false, cor: '#8ec5f5', criado: 1 },
+  { id: 'ev2', titulo: 'Simulado HSK 3', dia: somaDias(hoje, 13), hora: '', anual: false, cor: '#ff8a7a', criado: 2 },
+  { id: 'ev3', titulo: 'Aniversário da Ana', dia: somaDias(hoje, 20 - 365 * 3), hora: '', anual: true, cor: '#f4a3b0', criado: 3 },
+  { id: 'ev4', titulo: 'Viagem pra praia', dia: somaDias(hoje, 34), hora: '', anual: false, cor: '#86d0c5', criado: 4 },
+  { id: 'ev5', titulo: 'Entrega do trabalho de Programação', dia: somaDias(hoje, -4), hora: '23:59', anual: false, cor: '#a6dd8f', criado: 5 },
+  { id: 'ev6', titulo: 'Comecei a academia', dia: somaDias(hoje, -40), hora: '', anual: false, cor: '#f6c98b', criado: 6 },
+];
+const filmes = [
+  { id: 'fm1', titulo: 'Filme de terror do fim de semana', visto: false, vistoEm: null, dia: somaDias(hoje, 2), nota: 0, criado: 1 },
+  { id: 'fm2', titulo: 'Aquele documentário de culinária', visto: false, vistoEm: null, dia: null, nota: 0, criado: 2 },
+  { id: 'fm3', titulo: 'Clássico em preto e branco', visto: false, vistoEm: null, dia: null, nota: 0, criado: 3 },
+  { id: 'fm4', titulo: 'Animação que todo mundo indicou', visto: true, vistoEm: somaDias(hoje, -3), dia: null, nota: 5, criado: 4 },
+];
+
 const estado = {
   versao: 1,
   perfil: { nome: '', limiar: 0.7, som: true, claudinho: true, nascimento: '1998-08-15' },
@@ -84,6 +100,8 @@ const estado = {
   materias,
   sessoes,
   semanais,
+  eventos,
+  filmes,
   pomodoro: { config: {}, timer: null, ciclo: 2, cicloDia: hoje, proxima: 'foco', tag: mid(2), assunto: 'as4' },
   todos: [
     { id: 'ta', texto: 'Mandar o relatório', feito: false, dia: hoje, manter: true, adiado: 1, criado: Date.now() - 1000 },

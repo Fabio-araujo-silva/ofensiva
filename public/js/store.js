@@ -62,7 +62,7 @@ export function restaurarRecuperavel() {
   } catch {}
 })();
 
-const temDados = (e) => !!e && (e.habitos?.length || Object.keys(e.dias || {}).length || e.materias?.length || e.todos?.length || e.semanais?.length);
+const temDados = (e) => !!e && (e.habitos?.length || Object.keys(e.dias || {}).length || e.materias?.length || e.todos?.length || e.semanais?.length || e.eventos?.length || e.filmes?.length);
 
 async function buscarServidor() {
   const r = await apiFetch('/api/estado', { cache: 'no-store' });
