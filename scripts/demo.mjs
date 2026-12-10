@@ -121,5 +121,6 @@ console.log(`dados de demonstração em ${pasta}`);
 process.env.OFENSIVA_DADOS = 'dados-demo';
 // o demo nunca espelha na pasta extra do .env: ela guarda o estado.json de verdade
 process.env.OFENSIVA_BACKUP_EXTRA = '';
+process.env.OFENSIVA_ANKI = ''; // nem o seu Anki de verdade
 process.env.PORTA ||= '4849';
 await import('../server.js');

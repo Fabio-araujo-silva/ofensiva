@@ -5,6 +5,7 @@ import { S, mudar, render, botaoConfirmar } from './store.js';
 import { temaDe, TEMAS } from './temas.js';
 import { CORES_MATERIA, estudar, excluirMateria } from './pomodoro.js';
 import { manterCampos } from './util.js';
+import { cartaoHsk } from './hsk.js';
 
 const LS_ABERTAS = 'ofensiva.materias.abertas';
 const lerAbertas = () => { try { return new Set(JSON.parse(localStorage.getItem(LS_ABERTAS) || '[]')); } catch { return new Set(); } };
@@ -66,6 +67,7 @@ function desenharMaterias(raiz) {
       h('h2', { class: 'secao' }, 'Matérias'),
       total ? h('span', { class: 'nota-dia' }, `${vistos}/${total} subtópicos vistos`) : null),
     h('p', { class: 'ajuda mt-intro' }, 'Organize cada matéria em assuntos e subtópicos e marque o que já viu. As matérias também são as tags do Pomodoro: o 🍅 de um assunto já abre o modo foco nele.'),
+    cartaoHsk(),
     h('div', { class: 'linha mt-nova' }, nova, h('button', { class: 'btn-primario', onClick: criar }, svg(ICONES.mais), 'Criar matéria')),
     e.materias.length
       ? h('div', { class: 'mt-lista' }, e.materias.map((m) => cartaoMateria(m, abertas, seg)))

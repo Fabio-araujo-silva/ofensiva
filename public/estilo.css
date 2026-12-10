@@ -1130,6 +1130,42 @@ body.no-passado .nav-dia-data { color: var(--fogo); }
 .sd-form .btn-primario { padding: 9px 18px; }
 
 /* =====================================================================
+   mapa do HSK (aba matérias): um bloco por nível, uma célula por palavra
+   ===================================================================== */
+.hsk-card { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+.hsk-cab { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.hsk-cab h3 { margin: 0; font-size: 17px; font-weight: 900; }
+.hsk-cab .cresce { flex: 1; }
+.hsk-area { position: relative; width: 100%; }
+.hsk-tela { display: block; width: 100%; height: 300px; border-radius: 12px; background: rgba(0, 0, 0, .28); touch-action: manipulation; cursor: crosshair; }
+.hsk-dica {
+  position: absolute; z-index: 2; pointer-events: none; max-width: 260px; padding: 9px 12px; border-radius: 12px;
+  background: rgba(20, 20, 26, .96); border: 1px solid var(--borda-forte); box-shadow: var(--sombra); font-size: 12.5px; font-weight: 700; color: var(--suave);
+}
+.hsk-dica-hz { font-family: 'Noto Serif SC', serif; font-size: 24px; color: var(--texto); line-height: 1.2; }
+.hsk-dica-hz small { font-family: var(--fonte); font-size: 13px; font-weight: 800; color: var(--suave); margin-left: 8px; }
+.hsk-dica-est { margin-top: 4px; font-size: 11.5px; font-weight: 900; color: var(--c); }
+.hsk-dica-est.n { color: var(--apagado); }
+.hsk-legenda { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 12.5px; font-weight: 700; color: var(--suave); }
+.hsk-legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.hsk-legenda i { width: 11px; height: 11px; border-radius: 3px; background: #4ade80; }
+.hsk-legenda i.a { background: rgba(74, 222, 128, .5); }
+.hsk-legenda i.n { background: rgba(74, 222, 128, .12); }
+.hsk-legenda .cresce { flex: 1; }
+.hsk-ritmo { font-weight: 900; color: var(--fogo); }
+.hsk-niveis { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.hsk-nivel { --c: #888; display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 8px; padding: 8px 10px; border-radius: 12px; background: var(--painel2); border: 1px solid var(--borda); }
+.hsk-nivel b { color: var(--c); font-weight: 900; font-size: 13px; white-space: nowrap; }
+.hsk-nivel span { text-align: right; font-size: 12px; font-weight: 800; color: var(--suave); font-variant-numeric: tabular-nums; }
+.hsk-barra { grid-column: 1 / -1; display: flex; height: 5px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--c) 14%, transparent); margin-top: 4px; }
+.hsk-barra i { height: 100%; background: var(--c); }
+.hsk-barra i.a { background: color-mix(in srgb, var(--c) 50%, transparent); }
+@media (max-width: 600px) {
+  .hsk-cab { align-items: center; }
+  .hsk-cab .nota-dia { order: 3; flex-basis: 100%; font-size: 13px; }
+}
+
+/* =====================================================================
    aba agenda: calendário de eventos + filmes pra assistir
    ===================================================================== */
 .agenda-vista { display: none; }
