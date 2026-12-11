@@ -36,14 +36,10 @@ export function atualizarNav() {
   if (!medidas) return;
   const { abas, secoes, pos } = medidas;
   let ativa;
-  if (corpo.classList.contains('vista-materias')) ativa = abas.querySelector('a[href="#materias"]');
-  else if (corpo.classList.contains('vista-agenda')) ativa = abas.querySelector('a[href="#agenda"]');
-  else {
-    // a seção "da vez" é a última cujo topo já passou de ~1/3 da tela
-    const linha = scrollY + innerHeight * 0.36;
-    ativa = abas.querySelector('a[data-sec="topo"]');
-    for (const s of secoes) if (s.topo <= linha) ativa = s.a;
-  }
+  // a seção "da vez" é a última cujo topo já passou de ~1/3 da tela (no fim da página, a última)
+  const linha = medidas.max > 0 && scrollY >= medidas.max - 4 ? Infinity : scrollY + innerHeight * 0.36;
+  ativa = abas.querySelector('a[data-sec="topo"]');
+  for (const s of secoes) if (s.topo <= linha) ativa = s.a;
   for (const a of pos.keys()) {
     const on = a === ativa;
     if (a.classList.contains('ativo') === on) continue;

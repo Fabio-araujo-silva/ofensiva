@@ -1028,12 +1028,9 @@ button.semana-dia:hover .semana-bola { outline: 2px solid var(--borda-forte); ou
 .pilula.pausada { opacity: .85; }
 
 /* =====================================================================
-   aba matérias
+   seção matérias
    ===================================================================== */
-.materias-vista { display: none; }
-body.vista-materias .painel-dia, body.vista-materias .ano,
-body.vista-agenda .painel-dia, body.vista-agenda .ano { display: none; }
-body.vista-materias .materias-vista { display: block; max-width: 1100px; width: 100%; margin: 0 auto; }
+.materias-vista { display: block; max-width: 1100px; width: 100%; margin: 0 auto; }
 .mt-intro { margin: -6px 0 14px; }
 .mt-nova { margin-bottom: 16px; }
 .mt-nova .entrada { padding: 11px 13px; }
@@ -1107,7 +1104,6 @@ body.vista-materias .materias-vista { display: block; max-width: 1100px; width: 
 .nav-tempo.passado { background: rgba(255, 154, 60, .13); box-shadow: inset 0 0 0 1px rgba(255, 154, 60, .55); }
 .nav-tempo.passado .nt-dia b { color: var(--fogo); }
 .nav-tempo.passado .nt-dia:hover, .nav-tempo.passado .nt-seta:hover { background: rgba(255, 154, 60, .16); }
-body.vista-materias .nav-tempo, body.vista-agenda .nav-tempo { display: none; }
 body.no-passado .nav-dia-data { color: var(--fogo); }
 .aviso-passado { margin: -4px 0 14px; padding: 10px 15px; border-radius: 18px; font-size: 13px; font-weight: 600; color: var(--suave); background: rgba(255, 154, 60, .08); border: 1px dashed rgba(255, 154, 60, .4); }
 .aviso-passado b { color: var(--fogo); font-weight: 800; }
@@ -1166,11 +1162,10 @@ body.no-passado .nav-dia-data { color: var(--fogo); }
 }
 
 /* =====================================================================
-   aba agenda: calendário de eventos + filmes pra assistir
+   seção agenda: calendário de eventos + filmes pra assistir
    ===================================================================== */
-.agenda-vista { display: none; }
-body.vista-agenda .agenda-vista { display: flex; flex-direction: column; gap: 16px; max-width: 1100px; width: 100%; margin: 0 auto; }
-body.vista-agenda .agenda-vista > .cabecalho-secao { margin-bottom: -2px; }
+.agenda-vista { display: flex; flex-direction: column; gap: 16px; max-width: 1100px; width: 100%; margin: 0 auto; }
+.agenda-vista > .cabecalho-secao { margin-bottom: -2px; }
 .ag-grade { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .ag-lado { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .agenda-vista h3 { margin: 0; font-size: 17px; font-weight: 900; }
@@ -1348,11 +1343,9 @@ body.vista-agenda .agenda-vista > .cabecalho-secao { margin-bottom: -2px; }
   /* topo: só a marca, o dia aberto, a chama e os ajustes */
   .topo { top: calc(8px + var(--seguro-t)); width: calc(100% - 20px); min-height: 52px; margin-top: 8px; padding: 6px 7px 6px 14px; gap: 8px; }
   .marca > span:last-child { display: none; }
-  body.vista-materias .marca > span:last-child, body.vista-agenda .marca > span:last-child { display: inline; }
   .nav-tempo { margin: 0 auto; min-width: 0; }
   .nt-dia { padding: 4px 6px; overflow: hidden; }
   .topo-dir { margin-left: 0; gap: 8px; }
-  body.vista-materias .topo-dir, body.vista-agenda .topo-dir { margin-left: auto; }
 
   /* barra de abas: cápsula de vidro flutuante no rodapé + o pomodoro como botão irmão */
   .topo-nav {

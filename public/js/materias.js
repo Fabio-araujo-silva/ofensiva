@@ -37,8 +37,8 @@ function anelMini(frac, cor) {
 }
 
 export function renderMaterias() {
-  const raiz = document.getElementById('materias-vista');
-  if (!raiz || !document.body.classList.contains('vista-materias')) return;
+  const raiz = document.getElementById('materias');
+  if (!raiz) return;
   manterCampos(raiz, () => desenharMaterias(raiz));
 }
 

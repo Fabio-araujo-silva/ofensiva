@@ -372,7 +372,7 @@ function irPara(d, { rolar = false } = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '') || d > S.hoje) return;
   S.dia = d;
   render();
-  if (!rolar || document.body.classList.contains('vista-materias') || document.body.classList.contains('vista-agenda')) return;
+  if (!rolar) return;
   const r = $('#registro').getBoundingClientRect();
   if (r.top > innerHeight - 140 || r.bottom < 90) $('#registro').scrollIntoView({ behavior: 'smooth' });
 }
@@ -1011,7 +1011,7 @@ $('#ano').addEventListener('click', (ev) => {
 });
 
 // =====================================================================
-// vistas: "hoje" (padrão), "matérias" (#materias) e "agenda" (#agenda)
+// página única: o menu leva às seções pelo # (hoje, tarefas, hábitos, ano, matérias, agenda)
 // =====================================================================
 /** Botão "Pomodoro" do topo: vira um mini relógio na cor da matéria quando o timer está rodando. */
 function renderBotaoPomodoro() {
@@ -1031,9 +1031,7 @@ function renderBotaoPomodoro() {
 }
 
 function aplicarVista() {
-  document.body.classList.toggle('vista-materias', location.hash === '#materias');
-  document.body.classList.toggle('vista-agenda', location.hash === '#agenda');
-  aposDesenhar(); // a aba ativa e a lente do menu acompanham a vista e a seção que está na tela
+  aposDesenhar(); // a aba ativa e a lente do menu acompanham a seção que está na tela
 }
 
 // =====================================================================
@@ -1097,14 +1095,8 @@ async function iniciar() {
   $('#marca-fogo').innerHTML = ICONES.fogo;
   $('#btn-ajustes').addEventListener('click', () => abrirAjustes());
   $('#btn-foco').addEventListener('click', () => abrirFoco());
-  addEventListener('hashchange', () => {
-    aplicarVista();
-    renderMaterias();
-    renderAgenda();
-    const alvo = location.hash.slice(1);
-    if (alvo === 'materias' || alvo === 'agenda' || !alvo) window.scrollTo({ top: 0 });
-    else document.getElementById(alvo)?.scrollIntoView({ behavior: 'smooth' });
-  });
+  // o navegador já rola até o # (com scroll-behavior: smooth); "Hoje" (#) volta pro topo
+  addEventListener('hashchange', () => { if (location.hash.length <= 1) window.scrollTo({ top: 0 }); });
   try {
     await carregar();
   } catch (e) {
@@ -1118,6 +1110,8 @@ async function iniciar() {
   rolarSemanais(S.estado, S.hoje);
   iniciarClaudinho({ contexto: contextoClaudinho, temChave: () => S.claude.configurada });
   render();
+  // abriu já com #agenda, #materias…: o conteúdo só existe agora, então rola até ele
+  if (location.hash.length > 1) requestAnimationFrame(() => document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ behavior: 'instant' }));
   iniciarMovimento();
   if (!S.estado.onboardingFeito) abrirOnboarding();
   else setTimeout(() => reagir('abriu'), 2500);

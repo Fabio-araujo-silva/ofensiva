@@ -72,8 +72,8 @@ function itensDoDia(e, d) {
 const irPara = (d) => { V.dia = d; V.mes = mesDe(d); renderAgenda(); };
 
 export function renderAgenda() {
-  const raiz = document.getElementById('agenda-vista');
-  if (!raiz || !document.body.classList.contains('vista-agenda')) return;
+  const raiz = document.getElementById('agenda');
+  if (!raiz) return;
   V.dia ??= S.hoje;
   V.mes ??= mesDe(S.hoje);
   manterCampos(raiz, () => desenhar(raiz));
