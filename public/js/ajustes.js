@@ -1,5 +1,6 @@
 // Ajustes, editor de hábito e "novo hábito".
 import { blocoConta, NUVEM } from './nuvem.js';
+import { blocoChavePc } from './hsk.js';
 import { h, svg, ICONES, uid, numeroLivre, hojeISO, fmt } from './util.js';
 import { S, mudar, render, abrirModal, avisar, botaoConfirmar, copiaRecuperavel, restaurarRecuperavel, descartarRecuperavel } from './store.js';
 import { TIPOS, PALETA, instanciar, descricaoMeta, normalizar } from './habitos.js';
@@ -266,6 +267,7 @@ export function abrirAjustes() {
 
     corpo.replaceChildren(
       NUVEM && blocoConta(S.conta),
+      NUVEM && blocoChavePc(),
       h('div', { class: 'bloco' },
         h('h4', null, 'Você'),
         h('div', { class: 'campo' }, h('label', null, 'Como o Claudinho te chama'),

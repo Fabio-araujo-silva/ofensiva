@@ -1,15 +1,16 @@
 // Mapa do HSK: um bloco por nível (do tamanho do nível) e uma célula por palavra, acesa conforme o
-// que você já estudou no Anki. Os dados vêm do servidor local (/api/hsk), que lê o Anki todo dia.
-// Na versão online não existe: o cartão não aparece.
+// que você já estudou no Anki. No PC os dados vêm do servidor local (/api/hsk), que lê o Anki; online
+// vêm da sua conta, pra onde o PC envia cada leitura (com a "chave do PC" gerada nos Ajustes).
+// Sem mapa (Anki não configurado / nada enviado ainda), o cartão não aparece.
 import { h, somaDias, pad } from './util.js';
-import { S } from './store.js';
-import { NUVEM } from './nuvem.js';
+import { S, avisar } from './store.js';
+import { NUVEM, apiFetch } from './nuvem.js';
 
 const CORES = ['#4ade80', '#2dd4bf', '#60a5fa', '#a78bfa', '#f472b6', '#fb923c', '#facc15', '#f87171', '#94a3b8'];
 const ESTADO = { m: 'madura', a: 'aprendendo', n: 'nova' };
 const RELER_MS = 10 * 60_000;
 
-const D = { resp: null, buscando: false, ultima: 0, desligado: NUVEM, erroRede: false };
+const D = { resp: null, buscando: false, ultima: 0, desligado: false, erroRede: false, chavePc: null };
 let cartao = null; // o elemento fica o mesmo entre redesenhos da aba (o canvas não pisca)
 let blocos = []; // retângulos desenhados (para achar a palavra sob o ponteiro)
 let observador = null;
@@ -25,10 +26,13 @@ async function buscar(forcar = false) {
   D.buscando = true;
   desenharCartao();
   try {
-    const r = await fetch(forcar ? '/api/hsk/atualizar' : '/api/hsk', { method: forcar ? 'POST' : 'GET', cache: 'no-store' });
+    // online não dá pra reler o Anki (ele está no PC): o botão só busca de novo o que o PC enviou
+    const reler = forcar && !NUVEM;
+    const r = await apiFetch(reler ? '/api/hsk/atualizar' : '/api/hsk', { method: reler ? 'POST' : 'GET', cache: 'no-store' });
     if (!r.ok) { D.desligado = true; return; }
     const j = await r.json();
-    if (!j.configurado) { D.desligado = true; return; }
+    D.chavePc = j.chavePc ?? null;
+    if (!j.configurado || !j.mapa) { D.desligado = true; return; }
     D.resp = j;
     D.erroRede = false;
   } catch {
@@ -71,7 +75,8 @@ function desenharCartao() {
     h('h3', null, '🀄 Mapa do HSK'),
     m ? h('span', { class: 'nota-dia' }, resumoTexto(m)) : null,
     h('span', { class: 'cresce' }),
-    h('button', { class: 'btn-texto', disabled: D.buscando, title: 'Ler o Anki agora', onClick: () => buscar(true) }, D.buscando ? 'lendo o Anki…' : '↻ atualizar'));
+    h('button', { class: 'btn-texto', disabled: D.buscando, title: NUVEM ? 'Buscar a última leitura que o PC enviou' : 'Ler o Anki agora', onClick: () => buscar(true) },
+      D.buscando ? (NUVEM ? 'buscando…' : 'lendo o Anki…') : '↻ atualizar'));
 
   if (!m) {
     cartao.replaceChildren(cab, h('p', { class: 'ajuda' },
@@ -107,14 +112,51 @@ function desenharCartao() {
         h('i', { class: 'm', style: { width: `${(100 * n.maduras) / n.total}%` } }),
         h('i', { class: 'a', style: { width: `${(100 * (n.estudadas - n.maduras)) / n.total}%` } }))))),
     h('p', { class: 'ajuda' },
-      `Lido do Anki ${lida.toDateString() === new Date().toDateString() ? 'hoje' : 'em ' + lida.toLocaleDateString('pt-BR')} às ${pad(lida.getHours())}:${pad(lida.getMinutes())}`,
+      `Lido do Anki do PC ${quando(lida)}`,
       ult ? ` · última revisão ${ult.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${pad(ult.getHours())}:${pad(ult.getMinutes())}` : '',
-      '. O app relê sozinho quando você estuda e todo dia. Estudou no celular? Sincronize o Anki do PC.'));
+      '. ', notaNuvem(),
+      ' Estudou no celular? Sincronize o Anki do PC.'));
 
   // desenha quando o canvas já tem largura (e de novo se a largura mudar)
   observador?.disconnect();
   observador = new ResizeObserver(() => desenharMapa(tela, m));
   observador.observe(area);
+}
+
+const quando = (d) => `${d.toDateString() === new Date().toDateString() ? 'hoje' : 'em ' + d.toLocaleDateString('pt-BR')} às ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+function notaNuvem() {
+  if (NUVEM) return `Chegou aqui ${D.resp.enviadoEm ? quando(new Date(D.resp.enviadoEm)) : ''}: o PC envia quando a Ofensiva dele está aberta e uma vez por dia.`;
+  const n = D.resp.nuvem;
+  if (!n) return 'O app relê sozinho quando você estuda e todo dia.';
+  if (n.erro) return `Não consegui enviar pro app online: ${n.erro}.`;
+  return n.enviadoEm ? `Enviado pro app online ${quando(new Date(n.enviadoEm))}.` : 'Ainda não enviado pro app online.';
+}
+
+/** Ajustes (online): gerar a chave que deixa o PC enviar o mapa pra esta conta. */
+export function blocoChavePc() {
+  if (!NUVEM) return null;
+  const saida = h('div', { class: 'hsk-chave' });
+  const info = D.chavePc
+    ? `Já existe uma chave (criada em ${new Date(D.chavePc.criadaEm).toLocaleDateString('pt-BR')}${D.chavePc.usadaEm ? `, último envio ${quando(new Date(D.chavePc.usadaEm))}` : ', ainda não usada'}). Gerar outra desliga a antiga.`
+    : 'Gere uma chave e cole no .env da Ofensiva do seu PC. Ela só serve pra enviar o mapa.';
+  const gerar = async () => {
+    const r = await apiFetch('/api/hsk/chave', { method: 'POST' }).catch(() => null);
+    const j = r?.ok ? await r.json() : null;
+    if (!j?.chave) return avisar('Não consegui gerar a chave. Tente de novo.');
+    const linhas = `OFENSIVA_NUVEM_URL=${location.origin}\nOFENSIVA_NUVEM_TOKEN=${j.chave}`;
+    const campo = h('textarea', { class: 'entrada hsk-chave-txt', rows: '2', readonly: true, value: linhas, onFocus: (ev) => ev.target.select() });
+    saida.replaceChildren(
+      h('p', { class: 'ajuda' }, 'Copie estas duas linhas pro .env da pasta da Ofensiva no PC e reabra a Ofensiva de lá. A chave só aparece agora.'),
+      campo,
+      h('button', { class: 'btn-secundario', onClick: () => navigator.clipboard?.writeText(linhas).then(() => avisar('Copiado ✔'), () => campo.select()) }, 'Copiar'));
+  };
+  return h('div', { class: 'bloco' },
+    h('h4', null, '🀄 Mapa do HSK (Anki do PC)'),
+    h('p', { class: 'ajuda' }, 'O mapa do HSK lê o Anki do seu computador. Pra ele aparecer aqui também, o PC envia cada leitura pra esta conta usando uma chave só dele.'),
+    h('p', { class: 'ajuda' }, info),
+    h('div', { class: 'linha' }, h('button', { class: 'btn-secundario', onClick: gerar }, D.chavePc ? 'Gerar outra chave' : 'Gerar chave do PC')),
+    saida);
 }
 
 function resumoTexto(m) {

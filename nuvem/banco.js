@@ -41,6 +41,17 @@ CREATE TABLE IF NOT EXISTS acessos (
   dispositivo TEXT
 );
 CREATE INDEX IF NOT EXISTS acessos_em ON acessos(em DESC);
+CREATE TABLE IF NOT EXISTS chaves_pc (
+  usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+  hash TEXT UNIQUE NOT NULL,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+  usado_em TIMESTAMPTZ
+);
+CREATE TABLE IF NOT EXISTS hsk_mapas (
+  usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+  mapa JSONB NOT NULL,
+  enviado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 `;
 
 let pool = null;

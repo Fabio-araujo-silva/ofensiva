@@ -9,7 +9,9 @@
     "demo": "node scripts/demo.mjs",
     "test:nuvem": "node --test nuvem/nuvem.test.mjs",
     "build:vercel": "node scripts/build-vercel.mjs",
-    "importar:nuvem": "node scripts/importar-nuvem.mjs"
+    "importar:nuvem": "node scripts/importar-nuvem.mjs",
+    "hsk:diario": "node scripts/hsk-diario.mjs",
+    "chave:pc": "node scripts/chave-pc.mjs"
   },
   "engines": {
     "node": ">=20.12"

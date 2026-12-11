@@ -8,6 +8,8 @@
 import { medir, perda, total } from '../lib/medir.js';
 import { banco, transacao } from './banco.js';
 import { usuarioDoPedido } from './verificar-login.mjs';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { hashChave, gerarChavePc } from './chaves.js';
 
 export const ADMINS = new Set(
   (process.env.OFENSIVA_ADMINS || 'araujo.fabio@usp.br').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
@@ -23,6 +25,20 @@ function json(res, status, obj) {
   res.end(JSON.stringify(obj));
 }
 
+/** JSON grande (o mapa do HSK) vai comprimido quando o navegador aceita. */
+function jsonGrande(req, res, obj) {
+  const corpo = JSON.stringify(obj);
+  res.statusCode = 200;
+  res.setHeader('content-type', 'application/json; charset=utf-8');
+  res.setHeader('cache-control', 'no-store');
+  if (corpo.length > 4096 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+    res.setHeader('content-encoding', 'gzip');
+    return res.end(gzipSync(corpo));
+  }
+  res.end(corpo);
+}
+
+/** Corpo JSON, aceitando gzip (o PC manda o mapa do HSK comprimido). */
 function lerCorpo(req, limite = 8 * 1024 * 1024) {
   return new Promise((ok, falha) => {
     let tam = 0;
@@ -36,7 +52,9 @@ function lerCorpo(req, limite = 8 * 1024 * 1024) {
     });
     req.on('end', () => {
       try {
-        ok(JSON.parse(Buffer.concat(partes).toString('utf8') || '{}'));
+        let buf = Buffer.concat(partes);
+        if (buf[0] === 0x1f && buf[1] === 0x8b) buf = gunzipSync(buf, { maxOutputLength: 32 * 1024 * 1024 });
+        ok(JSON.parse(buf.toString('utf8') || '{}'));
       } catch {
         falha(new Error('json-invalido'));
       }
@@ -147,6 +165,44 @@ export async function salvarEstado(c, usuario, revCliente, estado, forcar) {
   return { conflito: false, rev };
 }
 
+// ---------- mapa do HSK (enviado pelo PC) ----------
+
+/** Confere o formato do mapa que o PC mandou (e corta o que não for esperado). */
+function mapaValido(m) {
+  if (!m || typeof m !== 'object' || !Array.isArray(m.niveis) || m.niveis.length > 20) return null;
+  let palavras = 0;
+  const niveis = m.niveis.map((n) => {
+    if (!n || !Array.isArray(n.palavras)) throw new Error('nível sem palavras');
+    palavras += n.palavras.length;
+    const ps = n.palavras.map((p) => [String(p?.[0] ?? '').slice(0, 40), String(p?.[1] ?? '').slice(0, 60), ['m', 'a', 'n'].includes(p?.[2]) ? p[2] : 'n', String(p?.[3] ?? '').slice(0, 80)]);
+    return { nivel: String(n.nivel).slice(0, 12), total: ps.length, estudadas: ps.filter((p) => p[2] !== 'n').length, maduras: ps.filter((p) => p[2] === 'm').length, palavras: ps };
+  });
+  if (palavras > 40_000) return null;
+  const novasPorDia = {};
+  for (const [d, n] of Object.entries(m.novasPorDia || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(n)) novasPorDia[d] = Math.max(0, Math.round(n));
+  return { geradoEm: Number(m.geradoEm) || Date.now(), ultimaRevisao: Number(m.ultimaRevisao) || null, niveis, novasPorDia };
+}
+
+/** POST /api/hsk/enviar com "Authorization: Bearer ofk_…" (a chave do PC, não o login do Google). */
+async function receberMapaDoPc(req, res) {
+  const chave = /^Bearer\s+(ofk_[\w-]+)$/.exec(req.headers.authorization || '')?.[1];
+  if (!chave) return json(res, 401, { erro: 'chave do PC ausente' });
+  const p = await banco();
+  const dono = (await p.query('SELECT usuario_id FROM chaves_pc WHERE hash = $1', [hashChave(chave)])).rows[0];
+  if (!dono) return json(res, 401, { erro: 'chave do PC inválida (gere outra nos Ajustes do app online)' });
+  const corpo = await lerCorpo(req, 8 * 1024 * 1024);
+  let mapa;
+  try { mapa = mapaValido(corpo.mapa); } catch { mapa = null; }
+  if (!mapa) return json(res, 400, { erro: 'mapa inválido' });
+  const r = await p.query(
+    `INSERT INTO hsk_mapas (usuario_id, mapa, enviado_em) VALUES ($1, $2, now())
+     ON CONFLICT (usuario_id) DO UPDATE SET mapa = EXCLUDED.mapa, enviado_em = now() RETURNING enviado_em`,
+    [dono.usuario_id, mapa],
+  );
+  await p.query('UPDATE chaves_pc SET usado_em = now() WHERE usuario_id = $1', [dono.usuario_id]);
+  return json(res, 200, { ok: true, enviadoEm: r.rows[0].enviado_em });
+}
+
 // ---------- admin ----------
 
 async function painelAdmin(p) {
@@ -188,8 +244,31 @@ export async function tratar(req, res) {
       return json(res, 200, { erro: 'sem-chave' });
     }
 
+    if (rota === '/api/hsk/enviar' && req.method === 'POST') return await receberMapaDoPc(req, res);
+
     const t = await autenticar(req, res);
     if (!t) return;
+
+    if (rota === '/api/hsk' && req.method === 'GET') {
+      const p = await banco();
+      const u = await transacao((c) => pessoaDoToken(c, t));
+      const m = (await p.query('SELECT mapa, enviado_em FROM hsk_mapas WHERE usuario_id = $1', [u.id])).rows[0];
+      const ch = (await p.query('SELECT criado_em, usado_em FROM chaves_pc WHERE usuario_id = $1', [u.id])).rows[0];
+      return jsonGrande(req, res, {
+        configurado: !!m,
+        mapa: m?.mapa ?? null,
+        enviadoEm: m?.enviado_em ?? null,
+        chavePc: ch ? { criadaEm: ch.criado_em, usadaEm: ch.usado_em } : null,
+      });
+    }
+    if (rota === '/api/hsk/chave' && req.method === 'POST') {
+      const chave = await transacao(async (c) => gerarChavePc(c, (await pessoaDoToken(c, t)).id));
+      return json(res, 200, { chave });
+    }
+    if (rota === '/api/hsk/chave' && req.method === 'DELETE') {
+      await transacao(async (c) => c.query('DELETE FROM chaves_pc WHERE usuario_id = $1', [(await pessoaDoToken(c, t)).id]));
+      return json(res, 200, { ok: true });
+    }
 
     if (rota === '/api/estado' && req.method === 'GET') {
       const p = await banco();

@@ -122,6 +122,35 @@ test('entradas vão pro painel; só o admin vê o painel', async () => {
   assert.deepEqual(new Set(p.json.acessos.map((a) => a.como)), new Set(['Google', 'já estava logado']));
 });
 
+test('mapa do HSK: o PC envia com a chave do PC (gzip) e só a dona da chave vê', async () => {
+  const { gzipSync } = await import('node:zlib');
+  const enviar = (chave, mapa) => fetchDeVerdade(`${base}/api/hsk/enviar`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${chave}`, 'content-type': 'application/json' },
+    body: gzipSync(JSON.stringify({ mapa })),
+  });
+  const mapa = { geradoEm: 1, ultimaRevisao: 2, novasPorDia: { '2026-12-10': 3, lixo: 9 }, niveis: [
+    { nivel: '1', palavras: [['爱', 'ài', 'm', 'amar'], ['八', 'bā', 'a', 'oito'], ['吧', 'ba', 'n', 'partícula']] },
+    { nivel: '7-9', palavras: [['和', 'hé', 'x', 'harmonioso']] },
+  ] };
+  assert.equal((await api('/api/hsk', { tk: FABIO })).json.configurado, false);
+  assert.equal((await enviar('ofk_inventada', mapa)).status, 401);
+  const { chave } = (await api('/api/hsk/chave', { metodo: 'POST', tk: FABIO })).json;
+  assert.match(chave, /^ofk_/);
+  assert.equal((await enviar(chave, { niveis: 'x' })).status, 400);
+  assert.equal((await enviar(chave, mapa)).status, 200);
+  const r = (await api('/api/hsk', { tk: FABIO })).json;
+  assert.equal(r.configurado, true);
+  assert.deepEqual(r.mapa.niveis.map((n) => [n.nivel, n.total, n.estudadas, n.maduras]), [['1', 3, 2, 1], ['7-9', 1, 0, 0]]);
+  assert.equal(r.mapa.niveis[1].palavras[0][2], 'n'); // estado desconhecido vira "nova"
+  assert.deepEqual(r.mapa.novasPorDia, { '2026-12-10': 3 });
+  assert.ok(r.chavePc.usadaEm);
+  assert.equal((await api('/api/hsk', { tk: ANA })).json.configurado, false);
+  // gerar outra desliga a antiga
+  await api('/api/hsk/chave', { metodo: 'POST', tk: FABIO });
+  assert.equal((await enviar(chave, mapa)).status, 401);
+});
+
 test('online o Claudinho e a chave ficam desligados (sem custo por visitante)', async () => {
   assert.deepEqual((await api('/api/claudinho', { metodo: 'POST', corpo: {} })).json, { erro: 'sem-chave' });
   assert.equal((await api('/api/chave', { metodo: 'POST', corpo: { chave: 'x' } })).status, 403);

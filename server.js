@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
 import { gzipSync } from 'node:zlib';
 import { medir, perda, total } from './lib/medir.js';
-import { lerMapaHsk, assinaturaColecao } from './lib/anki-hsk.js';
+import { configHsk, criarHsk } from './lib/hsk-servidor.js';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 try {
@@ -314,47 +314,24 @@ async function escreverHoroscopo({ fatos, contexto }) {
 // ---------- mapa do HSK (Anki) ----------
 // Opcional: OFENSIVA_ANKI aponta para o collection.anki2 do seu perfil do Anki. O servidor lê uma
 // CÓPIA da coleção ao iniciar e depois a cada 15 min só se ela mudou (você estudou/sincronizou)
-// ou se o dia virou. A última leitura fica em dados/hsk-mapa.json para abrir na hora.
-const ANKI = process.env.OFENSIVA_ANKI ? path.resolve(process.env.OFENSIVA_ANKI) : null;
-const ANKI_PREFIXO = process.env.OFENSIVA_ANKI_TAG || 'HSK3.0::';
-const ARQ_HSK = path.join(DADOS, 'hsk-mapa.json');
-const hsk = { mapa: null, assinatura: null, dia: null, erro: null, lendo: null, gz: null };
-
-function atualizarHsk(forcar = false) {
-  if (!ANKI) return Promise.resolve();
-  hsk.lendo ??= (async () => {
-    try {
-      const assinatura = await assinaturaColecao(ANKI);
-      const dia = hojeLocal();
-      if (!forcar && hsk.mapa && hsk.assinatura === assinatura && hsk.dia === dia) return;
-      const mapa = await lerMapaHsk(ANKI, ANKI_PREFIXO);
-      Object.assign(hsk, { mapa, assinatura, dia, erro: null, gz: null });
-      await gravarAtomico(ARQ_HSK, JSON.stringify({ assinatura, dia, mapa }));
-    } catch (e) {
-      hsk.erro = e.message;
-      console.error('[hsk]', e.message);
-    } finally {
-      hsk.lendo = null;
-    }
-  })();
-  return hsk.lendo;
-}
-
-if (ANKI) {
-  const salvo = await lerJSON(ARQ_HSK, null);
-  if (salvo?.mapa) Object.assign(hsk, { mapa: salvo.mapa, assinatura: salvo.assinatura, dia: salvo.dia });
-  atualizarHsk();
-  setInterval(() => atualizarHsk(), 15 * 60_000).unref();
+// ou se o dia virou, e manda a leitura pro app online se OFENSIVA_NUVEM_URL/TOKEN estiverem no .env.
+const CFG_HSK = configHsk(process.env, DADOS);
+const hsk = CFG_HSK && criarHsk(CFG_HSK);
+let hskGz = null;
+if (hsk) {
+  await hsk.carregarCache();
+  hsk.atualizar();
+  setInterval(() => hsk.atualizar(), 15 * 60_000).unref();
 }
 
 /** O mapa é grande (~600 kB): vai comprimido quando o navegador aceita. */
 function responderHsk(req, res) {
-  if (!ANKI) return responderJSON(res, 200, { configurado: false });
-  const corpo = JSON.stringify({ configurado: true, erro: hsk.erro, mapa: hsk.mapa });
+  if (!hsk) return responderJSON(res, 200, { configurado: false });
+  const corpo = JSON.stringify(hsk.resposta());
   if (!/\bgzip\b/.test(req.headers['accept-encoding'] || '')) return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(corpo);
-  hsk.gz = hsk.gz?.corpo === corpo ? hsk.gz : { corpo, dados: gzipSync(corpo) };
+  hskGz = hskGz?.corpo === corpo ? hskGz : { corpo, dados: gzipSync(corpo) };
   res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-encoding': 'gzip', 'cache-control': 'no-store' });
-  res.end(hsk.gz.dados);
+  res.end(hskGz.dados);
 }
 
 function responderJSON(res, status, obj) {
@@ -438,11 +415,11 @@ const servidor = http.createServer(async (req, res) => {
       return responderJSON(res, 200, { configurada: !!(await obterChave()) });
     }
     if (rota === '/api/hsk' && req.method === 'GET') {
-      await atualizarHsk(); // só relê se a coleção mudou ou o dia virou
+      await hsk?.atualizar(); // só relê se a coleção mudou ou o dia virou
       return responderHsk(req, res);
     }
     if (rota === '/api/hsk/atualizar' && req.method === 'POST') {
-      await atualizarHsk(true);
+      await hsk?.atualizar(true);
       return responderHsk(req, res);
     }
     if (rota.startsWith('/api/')) return responderJSON(res, 404, { erro: 'rota desconhecida' });
@@ -466,6 +443,6 @@ servidor.listen(PORTA, HOST, () => {
   console.log(`\n  🔥 Ofensiva rodando em http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORTA}`);
   console.log(`     dados em ${DADOS}`);
   if (PASTA_EXTRA) console.log(`     espelho/backup extra em ${PASTA_EXTRA}`);
-  if (ANKI) console.log(`     mapa do HSK: Anki em ${ANKI}`);
+  if (CFG_HSK) console.log(`     mapa do HSK: Anki em ${CFG_HSK.anki}${CFG_HSK.nuvem ? ` → envia pra ${CFG_HSK.nuvem.url}` : ''}`);
   console.log(`     Claudinho: ${process.env.ANTHROPIC_API_KEY ? 'chave no .env' : 'configure a chave em Ajustes (opcional)'} · modelo ${MODELO}\n`);
 });

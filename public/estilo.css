@@ -1156,6 +1156,8 @@ body.no-passado .nav-dia-data { color: var(--fogo); }
 .hsk-barra { grid-column: 1 / -1; display: flex; height: 5px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--c) 14%, transparent); margin-top: 4px; }
 .hsk-barra i { height: 100%; background: var(--c); }
 .hsk-barra i.a { background: color-mix(in srgb, var(--c) 50%, transparent); }
+.hsk-chave { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.hsk-chave-txt { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: 12px; resize: none; }
 @media (max-width: 600px) {
   .hsk-cab { align-items: center; }
   .hsk-cab .nota-dia { order: 3; flex-basis: 100%; font-size: 13px; }
