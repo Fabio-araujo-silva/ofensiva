@@ -10,6 +10,7 @@ import { banco, transacao } from './banco.js';
 import { usuarioDoPedido } from './verificar-login.mjs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { hashChave, gerarChavePc } from './chaves.js';
+import { aplicarShape, lerPedido, segredoConfere } from './shape.js';
 
 export const ADMINS = new Set(
   (process.env.OFENSIVA_ADMINS || 'araujo.fabio@usp.br').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
@@ -203,6 +204,50 @@ async function receberMapaDoPc(req, res) {
   return json(res, 200, { ok: true, enviadoEm: r.rows[0].enviado_em });
 }
 
+// ---------- Shape (o app da dieta) ----------
+
+/**
+ * POST /api/integracao/shape, de servidor pra servidor, com
+ * "Authorization: Bearer <OFENSIVA_SHAPE_SEGREDO>" (o mesmo segredo nos dois apps).
+ * Corpo: { email, dia, em, kcal, ml, passos, andares, treino: { feito, nomes } } — os totais do dia.
+ */
+async function receberDoShape(req, res) {
+  const esperado = process.env.OFENSIVA_SHAPE_SEGREDO;
+  if (!esperado) return json(res, 503, { erro: 'integracao-desligada' });
+  const recebido = /^Bearer\s+(\S+)$/.exec(req.headers.authorization || '')?.[1];
+  if (!segredoConfere(recebido, esperado)) return json(res, 401, { erro: 'segredo' });
+  const pedido = lerPedido(await lerCorpo(req, 16 * 1024));
+  if (!pedido) return json(res, 400, { erro: 'pedido inválido' });
+
+  const r = await transacao(async (c) => {
+    const u = (await c.query('SELECT * FROM usuarios WHERE lower(email) = $1', [pedido.email])).rows[0];
+    if (!u) return { status: 404, corpo: { erro: 'sem-conta', mensagem: 'Essa pessoa ainda não entrou na Ofensiva.' } };
+    const atual = (await c.query('SELECT rev, estado FROM estados WHERE usuario_id = $1 FOR UPDATE', [u.id])).rows[0];
+    if (!atual?.estado) return { status: 200, corpo: { ok: true, mudou: false, habitos: [], motivo: 'sem-habitos' } };
+    const ultimo = (await c.query('SELECT dados FROM integracao_shape WHERE usuario_id = $1 AND dia = $2', [u.id, pedido.dia])).rows[0]?.dados ?? null;
+    // dois envios do mesmo dia podem chegar fora de ordem: o mais velho não desfaz o mais novo
+    if (ultimo && Number(ultimo.em) > pedido.em) return { status: 200, corpo: { ok: true, mudou: false, habitos: [], motivo: 'antigo' } };
+
+    const { mudou, habitos } = aplicarShape(atual.estado, pedido.dia, pedido.totais, ultimo);
+    let rev = atual.rev;
+    if (mudou) {
+      const s = await salvarEstado(c, u, atual.rev, atual.estado, false);
+      if (s.recusado || s.conflito) return { status: 409, corpo: { erro: 'conflito' } };
+      rev = s.rev;
+    }
+    await c.query(
+      `INSERT INTO integracao_shape (usuario_id, dia, dados, em) VALUES ($1, $2, $3, now())
+       ON CONFLICT (usuario_id, dia) DO UPDATE SET dados = EXCLUDED.dados, em = now()`,
+      [u.id, pedido.dia, { ...pedido.totais, em: pedido.em }],
+    );
+    // só os últimos meses interessam pra saber "o que o Shape mandou da última vez"
+    const corte = new Date(Date.parse(`${pedido.dia}T12:00:00Z`) - 120 * 86_400_000).toISOString().slice(0, 10);
+    await c.query('DELETE FROM integracao_shape WHERE usuario_id = $1 AND dia < $2', [u.id, corte]);
+    return { status: 200, corpo: { ok: true, mudou, rev, habitos } };
+  });
+  return json(res, r.status, r.corpo);
+}
+
 // ---------- admin ----------
 
 async function painelAdmin(p) {
@@ -245,6 +290,7 @@ export async function tratar(req, res) {
     }
 
     if (rota === '/api/hsk/enviar' && req.method === 'POST') return await receberMapaDoPc(req, res);
+    if (rota === '/api/integracao/shape' && req.method === 'POST') return await receberDoShape(req, res);
 
     const t = await autenticar(req, res);
     if (!t) return;
