@@ -52,6 +52,13 @@ CREATE TABLE IF NOT EXISTS hsk_mapas (
   mapa JSONB NOT NULL,
   enviado_em TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS integracao_shape (
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  dia TEXT NOT NULL,
+  dados JSONB NOT NULL,
+  em TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (usuario_id, dia)
+);
 `;
 
 let pool = null;
