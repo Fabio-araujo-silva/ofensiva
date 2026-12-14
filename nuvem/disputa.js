@@ -291,3 +291,18 @@ export async function versaoDoGrupo(c, grupoId, hoje = hojeNoFuso()) {
   const t = (v) => (v ? new Date(v).getTime() : 0);
   return [hoje, r.nome, r.codigo, r.dono_id, r.membros, t(r.resumos), r.bichos, t(r.bichos_em), r.evento ?? 0, r.trofeus].join('.');
 }
+
+/**
+ * Quem não abriu o app hoje ainda tem o resumo de outro dia (ofensiva e % velhos).
+ * Antes de mostrar o grupo, refaz o resumo dessas pessoas a partir do estado salvo.
+ */
+export async function refrescarResumos(c, usuarioIds, hoje = hojeNoFuso()) {
+  if (!usuarioIds.length) return 0;
+  const velhos = (await c.query(
+    `SELECT e.usuario_id, e.estado FROM estados e LEFT JOIN resumos r ON r.usuario_id = e.usuario_id
+     WHERE e.usuario_id = ANY($1) AND (r.hoje IS NULL OR r.hoje <> $2)`,
+    [usuarioIds, hoje],
+  )).rows;
+  for (const v of velhos) await atualizarResumo(c, v.usuario_id, v.estado, hoje);
+  return velhos.length;
+}
