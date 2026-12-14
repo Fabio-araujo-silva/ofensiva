@@ -235,3 +235,42 @@ function cartaoHistorico(e) {
       h('b', null, x.titulo),
       h('small', null, [x.min ? `${x.min} min` : null, x.series ? `${x.series} séries` : null, x.vol ? `${fmt(x.vol, 0)} kg` : null, x.fonte === 'Hevy' ? 'Hevy' : null].filter(Boolean).join(' · '))))));
 }
+
+// ---------------------------------------------------------------------
+// modal de importar
+// ---------------------------------------------------------------------
+function abrirImportar() {
+  let chave = localStorage.getItem(chaveHevy()) ?? '';
+  let lembrar = !!chave;
+  let ocupado = false;
+  const area = h('div', { class: 'tr-imp' });
+  const desenhar = () => area.replaceChildren(
+    h('section', { class: 'tr-imp-bloco' },
+      h('h4', null, '1. Pelo arquivo (grátis)'),
+      h('p', { class: 'ajuda' }, 'No Hevy: Perfil → ⚙ Configurações → Exportar e importar dados → Exportar treinos. Escolha o .csv aqui: as rotinas saem dos treinos que você já fez (cada título vira uma rotina).'),
+      h('label', { class: 'btn-primario tr-arquivo' }, 'Escolher o CSV do Hevy',
+        h('input', { type: 'file', accept: '.csv,text/csv', onChange: async (ev) => { const f = ev.target.files?.[0]; if (f) { modal.fechar(); await importarCsv(f); } } }))),
+    h('section', { class: 'tr-imp-bloco' },
+      h('h4', null, '2. Pela API (Hevy Pro)'),
+      h('p', { class: 'ajuda' }, 'Traz as rotinas como estão no Hevy e os últimos treinos. Pegue a chave em hevy.com/settings?developer. Ela fica só neste aparelho (se marcar lembrar) e só passa pelo servidor na hora de buscar.'),
+      h('div', { class: 'linha' },
+        h('input', { type: 'password', class: 'cresce', value: chave, placeholder: 'chave da API do Hevy', autocomplete: 'off', 'aria-label': 'Chave da API do Hevy', onInput: (ev) => (chave = ev.target.value.trim()) }),
+        h('button', { class: 'btn-primario', disabled: ocupado, onClick: async () => {
+          if (!/^[\w-]{10,80}$/.test(chave)) return avisar('Essa chave não parece do Hevy');
+          ocupado = true; desenhar();
+          try {
+            const r = await importarApi(chave);
+            if (lembrar) localStorage.setItem(chaveHevy(), chave); else localStorage.removeItem(chaveHevy());
+            modal.fechar();
+            avisar(`🏋️ ${r.rotinas} rotinas e ${r.treinos} treinos do Hevy (${r.novos} novos)`, 5000);
+          } catch (err) {
+            avisar(err.message);
+          } finally { ocupado = false; if (area.isConnected) desenhar(); }
+        } }, ocupado ? 'Buscando…' : 'Buscar')),
+      h('label', { class: 'tr-lembrar' }, h('input', { type: 'checkbox', checked: lembrar, onChange: (ev) => (lembrar = ev.target.checked) }), ' lembrar a chave neste aparelho')),
+    h('section', { class: 'tr-imp-bloco gymrats' },
+      h('h4', null, 'E o GymRats?'),
+      h('p', { class: 'ajuda' }, 'O GymRats não tem API aberta, então não dá pra puxar nem mandar dados direto. A ponte: ao concluir um treino aqui, o botão "Check-in pro GymRats" monta a imagem e o texto do treino e abre o compartilhar do celular — é só escolher o GymRats (ou salvar a imagem e postar no check-in).')));
+  desenhar();
+  const modal = abrirModal('Importar do Hevy', area, { largo: true });
+}
