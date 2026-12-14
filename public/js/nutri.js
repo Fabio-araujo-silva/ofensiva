@@ -7,7 +7,7 @@
 //   e.nutricao.corpo  = { sexo, pesoKg, alturaCm }   (a idade sai do perfil.nascimento)
 //   e.nutricao.metas  = { kcal, p, c, g, aguaMl, creatinaG }
 //   e.nutricao.dias[dia] = { itens: [{ id, nome, kcal, p, c, g, refeicao, em }], shape: { kcal, p, c, g, gasto, meta, em } }
-import { diffDias } from './util.js';
+import { somaDias } from './util.js';
 
 /** 1 kg de gordura corporal ≈ 7.700 kcal. */
 export const KCAL_POR_KG = 7700;
@@ -154,4 +154,24 @@ export function saldoAcumulado(e, dias) {
   const comConta = lista.filter((x) => x.saldo != null && x.consumo.kcal > 0);
   const soma = comConta.reduce((s, x) => s + x.saldo, 0);
   return { lista, soma, kg: Math.round((soma / KCAL_POR_KG) * 100) / 100, diasComConta: comConta.length };
+}
+
+/** Água do dia em ml (o hábito pode estar em litros). → { ml, metaMl, par } */
+export function aguaDoDia(e, dia) {
+  const par = habitosDaDieta(e).agua;
+  const metaMl = Number(e.nutricao?.metas?.aguaMl) || METAS_PADRAO.aguaMl;
+  if (!par) return { ml: Math.round(Number(e.nutricao?.dias?.[dia]?.shape?.ml) || 0), metaMl, par: null };
+  const fator = sem(par.m.unidade) === 'ml' ? 1 : 1000;
+  const ml = Math.round((Number(e.dias?.[dia]?.[par.h.id]?.[par.m.id]) || 0) * fator);
+  return { ml, metaMl: Math.round(Number(par.m.meta) * fator) || metaMl, par, fator };
+}
+
+/** Creatina do dia: tomou? e há quantos dias seguidos. */
+export function creatinaDoDia(e, dia) {
+  const h = habitosDaDieta(e).creatina;
+  if (!h) return { habito: null, tomou: false, seguidos: 0 };
+  const tomou = (d) => !!e.dias?.[d]?.[h.id]?.feito;
+  let seguidos = 0;
+  for (let d = tomou(dia) ? dia : somaDias(dia, -1); tomou(d) && seguidos < 3650; d = somaDias(d, -1)) seguidos++;
+  return { habito: h, tomou: tomou(dia), seguidos };
 }
