@@ -12,7 +12,11 @@ Rastreador de hábitos **local**, em tema escuro, com ofensivas no estilo Duolin
   - **Checklist**: um hábito com várias partes (ex.: idioma = app + flashcards + leitura). Quanto mais você marca, mais colorido fica o dia.
   - **Sim ou não**: com etiquetas opcionais (ex.: Push/Pull/Legs) e **dia de descanso**, que não quebra a ofensiva.
   - **Níveis**: nada / um pouco / tudo, com campo de anotação.
-- **Ofensiva estilo Duolingo**: a chama geral (dias em que você fez pelo menos X% do dia; o X você ajusta), a semana com as chamas, recorde, dias perfeitos e a ofensiva de cada hábito.
+- **Três ofensivas: Estudo, Treino e Dieta**: cada hábito conta para um macro (o app adivinha pelo nome e pela unidade — Chinês, Estudar e Leitura → Estudo; Academia e Cardio → Treino; Dieta, Água e Creatina → Dieta — e dá pra trocar ou deixar de fora no editor do hábito). Cada macro tem a própria chama, o próprio recorde e o % do dia; o cartão compara os três (quem puxa e quem segura o dia) e a semana mostra três barrinhas por dia. No topo ficam as três chamas pequenas. A ofensiva de cada hábito continua nos chips.
+- **Dieta**: uma aba com o **saldo do dia** (déficit ou superávit: comeu × gastou × meta, e quanto isso vale em gordura, 7.700 kcal = 1 kg), o **gasto em parcelas** (basal pela Mifflin-St Jeor, dia a dia, digestão por macro, passos, escadas e treino), os **macros** em anéis contra as metas (com cálculo pelo peso: 2 g/kg de proteína, 0,8 g/kg de gordura), a **água** num copo que enche, a **creatina** com os dias seguidos, as **comidas** por refeição e a semana com o acumulado. As contas vêm do Shape; se o Shape mandar o dia, vale o dele.
+- **Treino**: importe as rotinas do **Hevy** — pelo CSV da exportação (grátis) ou pela API com a chave do Hevy Pro (a chave fica só no aparelho) —, monte o **plano da semana**, escolha o treino do dia, marque os exercícios e **conclua**: o hábito da academia é marcado com a rotina como etiqueta. O **GymRats** não tem API aberta: o botão "Check-in pro GymRats" monta a imagem e o texto do treino e abre o compartilhar do celular.
+- **Disputa** (só no app online): grupos com **nome e link de convite** (2 a 20 pessoas). Cada um vê as 3 ofensivas e o % de cada macro dos outros, mais um resumo do dia (kcal × meta, nome do treino, horas de estudo) — os hábitos e as comidas continuam privados. Tem o **placar da semana ao vivo** (média do % dos 3 macros em cada dia, de segunda a domingo; macro sem hábito conta 0), **você × amigo** macro a macro, o **mural** do que acontece e a **arena dos bichinhos**: cada pessoa adota até 3 (8 espécies, cores e acessórios), que crescem com a soma das ofensivas (filhote → jovem → adulto → lenda), ficam de humor conforme o dia do dono e brincam entre si; tocar num bichinho faz carinho, cutuca, torce, provoca ou faz festa, e o dono vê na hora. Domingo à meia-noite quem tiver a maior média leva o **troféu** (empate divide), com **cerimônia de premiação** no pódio. Tudo atualiza sozinho a cada poucos segundos.
+- **Ofensiva estilo Duolingo**: a semana com as chamas, recorde, dias perfeitos e a ofensiva de cada hábito.
 - **Ano em revisão**: um mapa de calor por hábito, mais um da ofensiva geral. Passe o mouse para ver o detalhe do dia, clique para abrir e editar aquele dia.
 - **Voltar no tempo**: esqueceu de registrar ontem? O seletor de dia no topo (`‹ dia ›`, calendário ou as bolinhas da semana) abre qualquer dia passado: o registro e as tarefas passam a ser os daquele dia, o cartão da ofensiva passa a mostrar o progresso daquele dia (quanto falta para ele acender e até onde a chama iria), a ofensiva se recalcula na hora e o botão **+ sessão** lança o estudo que ficou sem pomodoro, com a matéria. **Voltar pra hoje** fica sempre à vista.
 - **Tarefas do dia**: elas somem à meia-noite. Só segue para o dia seguinte a tarefa em que você clicar no 📌 (e o 📌 vale por uma virada; no outro dia você decide de novo). O botão **→S** manda uma tarefa para a semana.
@@ -71,6 +75,14 @@ npm run demo
 
 Sobe em **http://localhost:4849** com uns 10 meses de dados inventados, numa pasta separada (`dados-demo/`). Seus dados de verdade não são tocados.
 
+### Ver a Disputa no computador
+
+```bash
+npm run disputa:dev
+```
+
+Sobe a versão online inteira em **http://localhost:4850/?quem=ana**, com banco em memória e três contas de mentira (`?quem=ana`, `?quem=bia`, `?quem=caio`; abra duas abas pra ver o tempo real). O Caio é um robô que marca hábitos e cutuca os bichinhos de tempos em tempos. Nada vai pro banco de verdade.
+
 ## Configuração
 
 | Variável | Padrão | Para quê |
@@ -99,11 +111,23 @@ public/
   js/temas.js        estéticas do modo foco por matéria
   js/materias.js     aba de matérias, assuntos e subtópicos
   js/agenda.js       aba agenda: calendário de eventos e filmes pra assistir
+  js/macros.js       os 3 macros (Estudo, Treino, Dieta): % do dia, ofensivas, comparação (sem DOM)
+  js/trio.js         o cartão das 3 ofensivas
+  js/nutri.js        contas da dieta: consumo, gasto, saldo, água e creatina (sem DOM)
+  js/dieta.js        aba Dieta
+  js/treino.js       Hevy (CSV e API), plano e treino do dia (sem DOM)
+  js/treino-ui.js    aba Treino e o check-in pro GymRats
+  js/resumo.js       o resumo público que os amigos veem (sem DOM)
+  js/placar.js       placar e troféu da semana (sem DOM)
+  js/bichinhos*.js   os bichinhos: dados, humor, crescimento e o desenho em SVG
+  js/disputa.js      aba Disputa: grupos, convite, arena, placar, mural, troféus, cerimônia
   js/hsk.js          mapa do HSK (lê o Anki pelo servidor)
   js/horoscopo.js    calendário 干支 e relações do horóscopo chinês
   js/proverbios.js   70+ provérbios com pinyin e tradução
   js/sugestoes.js    sugestões do onboarding
 scripts/demo.mjs     dados de exemplo
+scripts/disputa-dev.mjs  a versão online no computador, pra testar a Disputa
+nuvem/disputa.js     grupos, convites, bichinhos, tempo real e troféus no servidor
 ```
 
 ## Licença
