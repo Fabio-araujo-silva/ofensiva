@@ -50,3 +50,70 @@ async function importarApi(chave) {
   mudar((e) => { res = importarTreinos(e, { treinos, rotinas }); });
   return { rotinas: rotinas.length, treinos: treinos.length, novos: res?.novosTreinos ?? 0 };
 }
+
+// ---------------------------------------------------------------------
+// o dia aberto
+// ---------------------------------------------------------------------
+const tdDe = (e) => (e.treino.dias[S.dia] ??= {});
+const limparTd = (e) => { const td = e.treino.dias[S.dia]; if (td && !Object.keys(td).length) delete e.treino.dias[S.dia]; };
+
+/** Escolhe a rotina do dia (null = volta pro plano da semana). */
+function escolherRotina(id) {
+  mudar((e) => {
+    const td = tdDe(e);
+    if (td.rotinaId === id) return;
+    const r = e.treino.rotinas.find((x) => x.id === id);
+    if (id && r) Object.assign(td, { rotinaId: id, titulo: r.titulo, feitos: {} });
+    else { delete td.rotinaId; delete td.titulo; td.feitos = {}; }
+    if (!Object.keys(td.feitos ?? {}).length) delete td.feitos;
+    limparTd(e);
+  });
+}
+
+/** Marca/desmarca um exercício do treino do dia. */
+function alternarExercicio(rotina, i) {
+  mudar((e) => {
+    const td = tdDe(e);
+    if (!td.rotinaId) Object.assign(td, { rotinaId: rotina.id, titulo: rotina.titulo }); // fixa a rotina do plano no dia
+    td.feitos = { ...(td.feitos ?? {}) };
+    if (td.feitos[i]) delete td.feitos[i];
+    else td.feitos[i] = true;
+  });
+}
+
+/**
+ * Concluir: grava minutos (e kcal, se informadas), e marca o hábito da academia como feito
+ * com a rotina como tag (a tag entra na lista do hábito se ainda não estiver lá).
+ */
+function concluir(rotina, minutos) {
+  mudar((e) => {
+    const td = tdDe(e);
+    Object.assign(td, { rotinaId: rotina.id, titulo: rotina.titulo, concluido: true, minutos: minutos > 0 ? Math.round(minutos) : td.minutos ?? 60 });
+    const hab = habitosDaDieta(e).treino;
+    if (hab) {
+      const tag = rotina.titulo.slice(0, 24);
+      hab.tags = Array.isArray(hab.tags) ? hab.tags : [];
+      if (!hab.tags.includes(tag) && hab.tags.length < 12) hab.tags.push(tag);
+      const d = (e.dias[S.dia] ??= {});
+      d[hab.id] = { ...(d[hab.id] ?? {}), feito: true, descanso: false, tag: hab.tags.includes(tag) ? tag : d[hab.id]?.tag ?? '' };
+    }
+  });
+}
+
+function desfazerConcluido() {
+  mudar((e) => {
+    const td = tdDe(e);
+    delete td.concluido;
+    const hab = habitosDaDieta(e).treino;
+    if (hab && e.dias[S.dia]?.[hab.id]) e.dias[S.dia][hab.id] = { ...e.dias[S.dia][hab.id], feito: false, tag: '' };
+    limparTd(e);
+  });
+}
+
+/** Plano da semana: qual rotina em cada dia (0 = segunda). */
+function planejar(dow, valor) {
+  mudar((e) => {
+    if (valor) e.treino.plano[dow] = valor;
+    else delete e.treino.plano[dow];
+  });
+}
