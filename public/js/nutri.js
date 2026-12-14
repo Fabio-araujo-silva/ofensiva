@@ -24,3 +24,17 @@ export function normalizarNutricao(e) {
   e.nutricao = n;
   return n;
 }
+
+/** Idade completa num dia, pela data de nascimento (AAAA-MM-DD). */
+export function idadeEm(nascimento, dia) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(nascimento || '') || !dia) return null;
+  let anos = Number(dia.slice(0, 4)) - Number(nascimento.slice(0, 4));
+  if (dia.slice(5) < nascimento.slice(5)) anos--;
+  return anos >= 10 && anos <= 110 ? anos : null;
+}
+
+/** O corpo tem o bastante pra fórmula? (peso, altura, sexo e idade) */
+export const corpoCompleto = (corpo, idade) => corpo?.pesoKg > 0 && corpo?.alturaCm > 0 && (corpo.sexo === 'm' || corpo.sexo === 'f') && idade > 0;
+
+/** Basal em 24 h — Mifflin-St Jeor (1990). */
+export const basal = ({ sexo, pesoKg, alturaCm }, idade) => Math.round(10 * pesoKg + 6.25 * alturaCm - 5 * idade + (sexo === 'f' ? -161 : 5));
