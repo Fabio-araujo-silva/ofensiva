@@ -274,3 +274,68 @@ function abrirImportar() {
   desenhar();
   const modal = abrirModal('Importar do Hevy', area, { largo: true });
 }
+
+// ---------------------------------------------------------------------
+// ponte com o GymRats: imagem + texto do check-in
+// ---------------------------------------------------------------------
+
+/** Desenha o cartão do check-in (1080×1350, o tamanho de post) num canvas. */
+function imagemCheckin(rotina, td, quando) {
+  const W = 1080, H = 1350;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const c = cv.getContext('2d');
+  const g = c.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#1b1020'); g.addColorStop(0.55, '#0d0d14'); g.addColorStop(1, '#2a1408');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  const brilho = c.createRadialGradient(W * 0.85, 120, 10, W * 0.85, 120, 520);
+  brilho.addColorStop(0, 'rgba(255,138,101,.45)'); brilho.addColorStop(1, 'rgba(255,138,101,0)');
+  c.fillStyle = brilho; c.fillRect(0, 0, W, H);
+  const fonte = (peso, tam) => `${peso} ${tam}px Nunito, system-ui, sans-serif`;
+  c.fillStyle = '#ff8a65'; c.font = fonte(900, 40); c.fillText('🏋️  CHECK-IN', 80, 130);
+  c.fillStyle = '#f2f2f6'; c.font = fonte(900, 88);
+  // título quebrado em até 2 linhas
+  const palavras = rotina.titulo.split(/\s+/); let linha = ''; let y = 250; let n = 0;
+  for (const p of palavras) {
+    const t = linha ? `${linha} ${p}` : p;
+    if (c.measureText(t).width > W - 160 && linha) { c.fillText(linha, 80, y); y += 96; linha = p; if (++n === 1 && y > 360) break; } else linha = t;
+  }
+  c.fillText(linha, 80, y);
+  c.fillStyle = '#aaaab9'; c.font = fonte(800, 38);
+  c.fillText(`${quando} · ${td.minutos ?? 60} min · ${totalSeries(rotina.exercicios)} séries`, 80, y + 70);
+  c.font = fonte(800, 36);
+  let yy = y + 160;
+  for (const ex of rotina.exercicios.slice(0, 9)) {
+    c.fillStyle = '#ff8a65'; c.fillText('●', 80, yy);
+    c.fillStyle = '#f2f2f6'; c.fillText(ex.titulo.length > 34 ? ex.titulo.slice(0, 33) + '…' : ex.titulo, 130, yy);
+    c.fillStyle = '#77778a'; c.textAlign = 'right'; c.fillText(resumoSeries(ex).split(' · ')[0], W - 80, yy); c.textAlign = 'left';
+    yy += 64;
+  }
+  if (rotina.exercicios.length > 9) { c.fillStyle = '#77778a'; c.fillText(`+ ${rotina.exercicios.length - 9} exercícios`, 130, yy); }
+  c.fillStyle = 'rgba(255,255,255,.5)'; c.font = fonte(800, 30); c.fillText('feito com o Ofensiva 🔥', 80, H - 70);
+  return cv;
+}
+
+async function compartilharGymRats(e, rotina, td) {
+  const quando = S.dia === S.hoje ? 'hoje' : dataMedia(S.dia);
+  const texto = `🏋️ ${rotina.titulo} — ${td.minutos ?? 60} min\n${rotina.exercicios.map((ex) => `• ${ex.titulo} (${resumoSeries(ex)})`).join('\n')}`;
+  const cv = imagemCheckin(rotina, td, quando);
+  const blob = await new Promise((ok) => cv.toBlob(ok, 'image/png'));
+  const arquivo = blob ? new File([blob], `checkin-${S.dia}.png`, { type: 'image/png' }) : null;
+  try {
+    if (arquivo && navigator.canShare?.({ files: [arquivo] })) {
+      await navigator.share({ files: [arquivo], title: rotina.titulo, text: texto });
+      return;
+    }
+  } catch (err) {
+    if (err?.name === 'AbortError') return;
+  }
+  // computador: baixa a imagem e copia o texto
+  if (blob) {
+    const a = h('a', { href: URL.createObjectURL(blob), download: `checkin-${S.dia}.png` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  try { await navigator.clipboard.writeText(texto); avisar('Imagem baixada e texto copiado: é só postar no check-in do GymRats', 5000); }
+  catch { avisar('Imagem baixada: é só postar no check-in do GymRats', 5000); }
+}
