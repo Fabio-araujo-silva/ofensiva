@@ -600,3 +600,46 @@ function cerimonia(p, t) {
   setTimeout(chuva, 2300);
   if (ganhei) setTimeout(chuva, 3300);
 }
+
+// ---------------------------------------------------------------------
+// meus bichinhos: adotar, editar, soltar
+// ---------------------------------------------------------------------
+function abrirBichinho(atual = null) {
+  const w = atual ? { ...atual } : { especie: ESPECIES[Math.floor(Math.random() * ESPECIES.length)].id, cor: CORES[Math.floor(Math.random() * CORES.length)], acessorio: 'nenhum', nome: '' };
+  const meuResumo = V.painel?.membros.find((m) => m.id === V.painel.eu)?.resumo ?? null;
+  const humor = humorDe(meuResumo, new Date().getHours());
+  const area = h('div', { class: 'bc-editor' });
+  const previa = h('div', { class: 'bc-previa' });
+  const pintar = () => { previa.innerHTML = svgBichinho(w, humor, { titulo: w.nome || 'prévia' }); };
+  const desenhar = () => {
+    pintar();
+    area.replaceChildren(
+      previa,
+      h('div', { class: 'campo' }, h('label', null, 'Nome'), h('input', { type: 'text', value: w.nome, maxlength: '20', placeholder: 'ex.: Biscoito', onInput: (ev) => (w.nome = ev.target.value) })),
+      h('div', { class: 'campo' }, h('span', { class: 'rot' }, 'Espécie'),
+        h('div', { class: 'bc-especies' }, ESPECIES.map((x) => h('button', { class: w.especie === x.id ? 'on' : '', title: x.nome, 'aria-label': x.nome, onClick: () => { w.especie = x.id; desenhar(); } },
+          h('span', { html: svgBichinho({ ...w, especie: x.id }, 'feliz') }), h('small', null, x.nome))))),
+      h('div', { class: 'campo' }, h('span', { class: 'rot' }, 'Cor'),
+        h('div', { class: 'cores' }, CORES.map((c) => h('button', { class: `cor ${w.cor === c ? 'on' : ''}`, style: { background: c }, 'aria-label': `cor ${c}`, onClick: () => { w.cor = c; desenhar(); } })))),
+      h('div', { class: 'campo' }, h('span', { class: 'rot' }, 'Acessório'),
+        h('div', { class: 'segmentos bc-acess' }, ACESSORIOS.map((a) => h('button', { class: w.acessorio === a.id ? 'on' : '', onClick: () => { w.acessorio = a.id; desenhar(); } }, a.nome)))),
+      h('p', { class: 'ajuda' }, `Ele cresce com a soma das suas 3 ofensivas (filhote → jovem aos 6 → adulto aos 18 → lenda aos 45) e fica com o humor do seu dia. Agora: ${HUMORES[humor].emoji} ${HUMORES[humor].nome}.`));
+  };
+  desenhar();
+  const salvar = async () => {
+    if (!w.nome.trim()) return avisar('Dê um nome pro bichinho');
+    try {
+      if (atual) await api(`/bichinhos/${atual.id}`, { metodo: 'PATCH', corpo: w });
+      else await api('/bichinhos', { metodo: 'POST', corpo: w });
+      modal.fechar();
+      avisar(atual ? 'Bichinho atualizado' : `🐾 ${w.nome.trim()} chegou na arena!`);
+      atualizar({ forcar: true });
+    } catch (err) { avisar(err.message); }
+  };
+  const pe = [h('button', { class: 'btn-secundario', onClick: () => modal.fechar() }, 'Cancelar')];
+  if (atual) pe.unshift(botaoConfirmar('Soltar', `Soltar ${atual.nome}? Ele sai da arena.`, async () => {
+    try { await api(`/bichinhos/${atual.id}`, { metodo: 'DELETE' }); modal.fechar(); avisar(`${atual.nome} foi passear pra sempre 🥲`); atualizar({ forcar: true }); } catch (err) { avisar(err.message); }
+  }));
+  pe.push(h('button', { class: 'btn-primario', onClick: salvar }, atual ? 'Salvar' : 'Adotar'));
+  const modal = abrirModal(atual ? `Editar ${atual.nome}` : 'Adotar um bichinho', area, { largo: true, pe });
+}
