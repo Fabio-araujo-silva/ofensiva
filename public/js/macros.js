@@ -20,3 +20,18 @@ const PISTAS = {
   dieta: /diet|calor|kcal|comid|aliment|agua|hidrat|creatin|whey|prote|suplem|refei|jejum|fruta|verdura|legume|doce|acucar|refri|marmita|nutri/,
   estudo: /estud|chin|ingl|espanh|frances|japon|alema|idioma|leitur|\bler\b|livro|anki|hsk|curso|aula|facul|prova|revis|matemat|fisica|quimic|program|pomodoro|redac|vestibul|concurso|licao|exercicios de/,
 };
+
+/**
+ * O macro que o nome (e as unidades) do hábito sugerem, ou null se não parecer
+ * de nenhum (dormir, meditar, vibecodar…). Treino vem antes da dieta: "Cardio"
+ * fala em kcal, mas é treino.
+ */
+export function macroSugerido(h) {
+  const nome = sem(`${h?.nome ?? ''} ${(h?.tags ?? []).join(' ')}`);
+  for (const id of ['treino', 'dieta', 'estudo']) if (PISTAS[id].test(nome)) return id;
+  const unidades = (h?.metricas ?? []).map((m) => sem(m?.unidade));
+  if (unidades.some((u) => /passo|andar|km/.test(u))) return 'treino';
+  if (unidades.some((u) => u === 'kcal' || u === 'ml' || u === 'g')) return 'dieta';
+  if (unidades.some((u) => /pag|cap|palavra|questo|exerc/.test(u))) return 'estudo';
+  return null;
+}
