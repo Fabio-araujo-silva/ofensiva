@@ -89,3 +89,27 @@ export async function atualizarResumo(c, usuarioId, estado, hoje = hojeNoFuso())
   for (const ev of conquistasNovas(antes, novo)) await anunciar(c, usuarioId, ev.tipo, ev.dados);
   return novo;
 }
+
+// ---------- grupos ----------
+
+/** A pessoa está no grupo? (e o grupo existe) → a linha do grupo ou erro 404 */
+export async function grupoDaPessoa(c, grupoId, usuarioId) {
+  const g = (await c.query(
+    `SELECT g.* FROM grupos g JOIN grupo_membros m ON m.grupo_id = g.id WHERE g.id = $1 AND m.usuario_id = $2`,
+    [Number(grupoId) || 0, usuarioId],
+  )).rows[0];
+  if (!g) throw new ErroDisputa(404, 'Grupo não encontrado (ou você não está nele).');
+  return g;
+}
+
+/** Cria um grupo com a pessoa dentro (e como dona). */
+export async function criarGrupo(c, usuarioId, nome) {
+  const n = nomeDeGrupo(nome);
+  if (!n) throw new ErroDisputa(400, 'Dê um nome pro grupo.');
+  const qtd = (await c.query('SELECT count(*) AS n FROM grupo_membros WHERE usuario_id = $1', [usuarioId])).rows[0].n;
+  if (qtd >= MAX_GRUPOS) throw new ErroDisputa(422, `Dá pra estar em até ${MAX_GRUPOS} grupos.`);
+  const g = (await c.query('INSERT INTO grupos (nome, codigo, dono_id) VALUES ($1, $2, $3) RETURNING *', [n, novoCodigo(), usuarioId])).rows[0];
+  await c.query('INSERT INTO grupo_membros (grupo_id, usuario_id) VALUES ($1, $2)', [g.id, usuarioId]);
+  await c.query(`INSERT INTO grupo_eventos (grupo_id, usuario_id, tipo, dados) VALUES ($1, $2, 'criou', $3)`, [g.id, usuarioId, { nome: n }]);
+  return g;
+}
