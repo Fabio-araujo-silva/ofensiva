@@ -22,6 +22,9 @@
 .dt-resta { display: flex; flex-direction: column; align-items: flex-end; text-align: right; padding: 10px 14px; border-radius: 18px; background: var(--painel2); min-width: 120px; }
 .dt-resta b { font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--ok); }
 .dt-resta.passou b { color: var(--perigo); }
+/* a meta de déficit (é ela que acende a ofensiva da Dieta): fica verde quando bate */
+.dt-resta.deficit b { color: var(--texto); }
+.dt-resta.deficit.batida b { color: var(--ok); }
 .dt-resta span { font-size: 12.5px; font-weight: 800; color: var(--suave); }
 .dt-resta small { font-size: 11.5px; color: var(--apagado); font-weight: 700; }
 .dt-barras { display: flex; flex-direction: column; gap: 8px; }

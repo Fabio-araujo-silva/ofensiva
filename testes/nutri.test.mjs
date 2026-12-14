@@ -1,12 +1,15 @@
 // Dieta do dia: consumo, gasto em parcelas, saldo, água e creatina.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizar } from '../public/js/habitos.js';
+import { normalizar, prog, limparCache } from '../public/js/habitos.js';
 import {
   normalizarNutricao, idadeEm, basal, digestao, consumoDoDia, gastoDoDia, saldoDoDia, saldoAcumulado, aguaDoDia, creatinaDoDia, habitosDaDieta,
+  definirRelogio, fracaoDoDia, minutosDeTreino, habitosComAba,
 } from '../public/js/nutri.js';
 
 const DIA = '2026-12-14';
+// relógio fixo: o dia seguinte (o DIA já fechou inteiro); cada teste do "dia em andamento" troca o seu
+definirRelogio(() => ({ dia: '2026-12-15', min: 600 }));
 
 function estado() {
   const e = normalizar({
@@ -94,4 +97,63 @@ test('água em litros vira ml e a creatina conta a sequência', () => {
   assert.deepEqual([aguaDoDia(e, DIA).ml, aguaDoDia(e, DIA).metaMl], [2000, 3500]);
   assert.equal(creatinaDoDia(e, DIA).seguidos, 2);
   assert.equal(creatinaDoDia(e, DIA).tomou, true);
+});
+
+test('hoje o gasto é o de até agora: o basal acumula com as horas', () => {
+  definirRelogio(() => ({ dia: DIA, min: 720 })); // meio-dia
+  try {
+    assert.equal(fracaoDoDia(DIA), 0.5);
+    assert.equal(fracaoDoDia('2026-12-13'), 1);
+    assert.equal(fracaoDoDia('2026-12-15'), 0);
+    const meio = gastoDoDia(estado(), DIA);
+    const inteiro = gastoDoDia(estado(), DIA, { diaInteiro: true });
+    assert.equal(meio.basal, Math.round(inteiro.basal * 0.5));
+    assert.equal(meio.passos, inteiro.passos); // o que já andou conta inteiro
+    assert.equal(meio.treino, inteiro.treino);
+  } finally {
+    definirRelogio(() => ({ dia: '2026-12-15', min: 600 }));
+  }
+});
+
+test('o treino entra no gasto pela duração: minutos lançados > Hevy do dia > rotina do dia > 60', () => {
+  const e = estado();
+  assert.equal(minutosDeTreino(e, DIA), 60);
+  e.treino.rotinas = [{ id: 'r1', titulo: 'Push 1', exercicios: [], duracaoMin: 85 }];
+  e.treino.dias[DIA] = { rotinaId: 'r1' };
+  assert.equal(minutosDeTreino(e, DIA), 85);
+  e.treino.historico = [{ id: 'w', titulo: 'Push 1', dia: DIA, duracaoMin: 70, exercicios: [] }];
+  assert.equal(minutosDeTreino(e, DIA), 70);
+  e.treino.dias[DIA].minutos = 95;
+  assert.equal(minutosDeTreino(e, DIA), 95);
+  assert.equal(gastoDoDia(e, DIA).treino, Math.round(2.5 * 100 * (95 / 60)));
+});
+
+test('a Dieta acende pelo déficit: feito ÷ meta (e sem corpo volta pro limite de kcal)', () => {
+  const e = estado();
+  const dieta = e.habitos.find((x) => x.id === 'hd');
+  limparCache();
+  const s = saldoDoDia(e, DIA);
+  e.nutricao.metas.deficit = Math.round(-s.saldo * 2); // fez metade da meta de déficit
+  limparCache();
+  assert.equal(Math.round(prog(e, dieta, DIA).p * 100), 50);
+  e.nutricao.metas.deficit = 100; // déficit bem maior que a meta: 100%
+  limparCache();
+  assert.equal(prog(e, dieta, DIA).p, 1);
+  // dia que já passou sem nada lançado: 0 (não dá pra saber o que comeu)
+  limparCache();
+  assert.equal(prog(e, dieta, '2026-12-13').p, 0);
+  // comeu mais do que gastou: 0
+  e.nutricao.dias[DIA].itens.push({ id: 'c', nome: 'Pizza', kcal: 9000 });
+  limparCache();
+  assert.equal(prog(e, dieta, DIA).p, 0);
+  // sem corpo, não há gasto: vale o limite do hábito (9.800 kcal de 2.000 → 2000/9800)
+  e.nutricao.corpo = {};
+  e.dias[DIA].hd = { kcal: 9800 };
+  limparCache();
+  assert.equal(prog(e, dieta, DIA).p, 2000 / 9800);
+});
+
+test('o que tem aba própria: água, creatina e dieta na Dieta; academia e cardio no Treino', () => {
+  const abas = habitosComAba(estado());
+  assert.deepEqual(Object.fromEntries(abas), { hd: 'dieta', ha: 'dieta', hk: 'dieta', hg: 'treino', hc: 'treino' });
 });

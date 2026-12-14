@@ -1,7 +1,7 @@
 // Modelo de hábitos: tipos, progresso do dia, ofensivas e descrições.
 // Tudo aqui é puro (sem DOM) — também roda no Node (scripts/demo.mjs).
 import { somaDias, fmt, uid, pad } from './util.js';
-import { normalizarNutricao } from './nutri.js';
+import { normalizarNutricao, progressoDieta, limparCacheNutri } from './nutri.js';
 import { normalizarTreino } from './treino.js';
 
 export const TIPOS = {
@@ -87,14 +87,15 @@ export const totalSoma = (h, v) => (v ? h.metricas.reduce((s, m) => s + parcela(
 export const metricaTotal = (h) => ({ nome: h.total.nome || h.nome, meta: Number(h.total.meta), unidade: h.total.unidade || '' });
 
 export const valorDe = (e, h, dia) => e.dias[dia]?.[h.id];
-export const prog = (e, h, dia) => progresso(h, valorDe(e, h, dia), dia);
+// a Dieta (as kcal) vai pelo déficit quando dá pra saber o gasto; os outros, pelo próprio registro
+export const prog = (e, h, dia) => progressoDieta(e, h, dia) ?? progresso(h, valorDe(e, h, dia), dia);
 export const okDia = (r) => r.p >= 0.999 || r.descanso;
 export const ativos = (e) => e.habitos.filter((h) => !h.arquivado);
 
 /** Primeiro dia que conta para o hábito: criação ou o registro mais antigo (se registrou dias antes). */
 const CACHE_INICIO = new Map();
 /** Chame antes de cada render (os dados podem ter mudado). */
-export const limparCache = () => CACHE_INICIO.clear();
+export const limparCache = () => { CACHE_INICIO.clear(); limparCacheNutri(); };
 export function inicioHabito(e, h) {
   if (CACHE_INICIO.has(h.id)) return CACHE_INICIO.get(h.id);
   let ini = h.criadoEm;

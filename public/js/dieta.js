@@ -4,7 +4,7 @@
 // resta, gasto em parcelas e saldo virando gordura (7.700 kcal por kg).
 // Mostra o dia aberto (S.dia): voltar no tempo também corrige a dieta.
 import { h, svg, ICONES, uid, somaDias, dataMedia, fmt, pct, numeroLivre, manterCampos, LETRAS_SEMANA, inicioSemana } from './util.js';
-import { S, mudar, abrirModal, avisar, cartaoHabito } from './store.js';
+import { S, mudar, abrirModal, avisar } from './store.js';
 import {
   METAS_PADRAO, consumoDoDia, gastoDoDia, saldoDoDia, saldoAcumulado, aguaDoDia, creatinaDoDia, habitosDaDieta, idadeEm, corpoCompleto, KCAL_POR_KG,
 } from './nutri.js';
@@ -92,33 +92,52 @@ function alternarCreatina() {
 // cartões
 // ---------------------------------------------------------------------
 
-/** O saldo do dia em destaque: déficit (verde) ou superávit (laranja), e o que resta da meta. */
-function cartaoSaldo(s) {
-  const { consumo, gasto, meta, resta } = s;
-  // sem nada lançado, o "déficit" seria só o gasto inteiro: melhor não chamar de saldo ainda
-  const saldo = consumo.kcal > 0 ? s.saldo : null;
+/**
+ * O saldo do dia em destaque: déficit (verde) ou superávit (laranja) e, à direita, quanto da meta de
+ * DÉFICIT já foi feito (é ela que acende a ofensiva da Dieta). Hoje o gasto é o de até agora.
+ */
+function cartaoSaldo(e, s) {
+  const { consumo, gasto, meta, resta, metaDeficit, pDeficit } = s;
+  const hoje = S.dia === S.hoje;
+  // um dia que já passou sem nada lançado não tem saldo (não dá pra saber o que comeu); hoje é o de até agora
+  const saldo = consumo.kcal > 0 || hoje ? s.saldo : null;
   const tipo = saldo == null ? null : s.tipo;
   const max = Math.max(consumo.kcal, gasto?.total ?? 0, meta, 1);
   const rotulo = tipo === 'deficit' ? 'déficit' : tipo === 'superavit' ? 'superávit' : tipo === 'equilibrio' ? 'no zero a zero' : 'saldo';
   const gramas = saldo == null ? null : Math.round((saldo / KCAL_POR_KG) * 1000);
+  const parcial = gasto && gasto.fracao < 1;
+  const agora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  // pra fechar o dia com a meta de déficit: o gasto do dia inteiro menos a meta
+  const inteiro = hoje && gasto ? gastoDoDia(e, S.dia, { diaInteiro: true }) : null;
+  const cabe = inteiro ? Math.max(0, inteiro.total - metaDeficit) : null;
+  const pd = saldo == null ? null : pDeficit;
   return h('div', { class: `card dt-saldo ${tipo ?? 'sem-gasto'}` },
     h('div', { class: 'dt-saldo-topo' },
       h('div', null,
-        h('div', { class: 'rotulo' }, saldo == null ? 'Comida do dia' : `Saldo · ${rotulo}`),
+        h('div', { class: 'rotulo' }, saldo == null ? 'Comida do dia' : `${parcial ? 'Até agora' : 'Saldo'} · ${rotulo}`),
         h('div', { class: 'dt-saldo-num' }, saldo == null ? kcal(consumo.kcal) : `${sinal(saldo)} kcal`),
         h('p', { class: 'dt-saldo-sub' }, saldo == null
-          ? gasto ? `O corpo gasta ≈ ${kcal(gasto.total)} hoje. Lance o que comer pra ver o saldo.` : 'Preencha peso, altura e sexo pra ver quanto o corpo gastou e o saldo do dia.'
-          : tipo === 'deficit' ? `Comeu menos do que gastou: ≈ ${fmt(Math.abs(gramas), 0)} g de gordura a menos.`
-          : tipo === 'superavit' ? `Comeu mais do que gastou: ≈ ${fmt(gramas, 0)} g a mais.`
-          : 'Comeu quase exatamente o que gastou.')),
-      h('div', { class: `dt-resta ${resta < 0 ? 'passou' : ''}` },
-        h('b', null, resta < 0 ? sinal(-resta) : fmt(resta, 0)),
-        h('span', null, resta < 0 ? 'kcal acima da meta' : 'kcal ainda cabem'),
-        h('small', null, `meta ${fmt(meta, 0)}`))),
+          ? gasto ? `O corpo gastou ≈ ${kcal(gasto.total)} nesse dia, mas nada foi lançado.` : 'Preencha peso, altura e sexo pra ver quanto o corpo gastou e o déficit do dia.'
+          : [
+            parcial ? `Até ${agora} o corpo gastou ≈ ${kcal(gasto.total)}. ` : '',
+            tipo === 'deficit' ? `≈ ${fmt(Math.abs(gramas), 0)} g de gordura a menos.`
+              : tipo === 'superavit' ? `Comeu mais do que gastou: ≈ ${fmt(gramas, 0)} g a mais.`
+              : 'Comeu quase exatamente o que gastou.',
+            cabe != null ? ` Pra fechar o dia com −${fmt(metaDeficit, 0)}, dá pra comer até ≈ ${kcal(cabe)} no total.` : '',
+          ].join(''))),
+      gasto
+        ? h('div', { class: `dt-resta deficit ${pd != null && pd >= 1 ? 'batida' : ''}` },
+            h('b', null, pd == null ? '—' : pct(pd)),
+            h('span', null, 'da meta de déficit'),
+            h('small', null, `meta −${fmt(metaDeficit, 0)} kcal`))
+        : h('div', { class: `dt-resta ${resta < 0 ? 'passou' : ''}` },
+            h('b', null, resta < 0 ? sinal(-resta) : fmt(resta, 0)),
+            h('span', null, resta < 0 ? 'kcal acima da meta' : 'kcal ainda cabem'),
+            h('small', null, `meta ${fmt(meta, 0)}`))),
     h('div', { class: 'dt-barras' },
       h('div', { class: 'dt-barra comeu' }, h('span', null, 'Comeu'), h('div', { class: 'dt-trilho' }, h('i', { style: { width: `${(consumo.kcal / max) * 100}%` } })), h('b', null, kcal(consumo.kcal))),
-      gasto ? h('div', { class: 'dt-barra gastou' }, h('span', null, 'Gastou'), h('div', { class: 'dt-trilho' }, h('i', { style: { width: `${(gasto.total / max) * 100}%` } })), h('b', null, kcal(gasto.total))) : null,
-      h('div', { class: 'dt-barra meta' }, h('span', null, 'Meta'), h('div', { class: 'dt-trilho' }, h('i', { style: { width: `${(meta / max) * 100}%` } })), h('b', null, kcal(meta)))),
+      gasto ? h('div', { class: 'dt-barra gastou' }, h('span', null, parcial ? 'Gastou até agora' : 'Gastou'), h('div', { class: 'dt-trilho' }, h('i', { style: { width: `${(gasto.total / max) * 100}%` } })), h('b', null, kcal(gasto.total))) : null,
+      h('div', { class: 'dt-barra meta' }, h('span', null, 'Meta de comida'), h('div', { class: 'dt-trilho' }, h('i', { style: { width: `${(meta / max) * 100}%` } })), h('b', null, kcal(meta)))),
     !gasto ? h('button', { class: 'btn-primario dt-cta', onClick: abrirCorpo }, 'Preencher meu corpo') : null);
 }
 
@@ -214,13 +233,6 @@ function cartaoAgua(agua) {
           menos.map((ml) => h('button', { class: 'btn-texto', title: `Tirar ${fmt(ml, 0)} ml`, 'aria-label': `Tirar ${fmt(ml, 0)} ml`, disabled: agua.ml <= 0, onClick: () => somarAgua(-ml) }, `−${fmt(ml, 0)}`))))));
 }
 
-/** O cardio (passos e escadas) entra no gasto: o próprio cartão do hábito, que saiu da lista de Hábitos e mora aqui. */
-function cartoesMovimento(e) {
-  const hs = habitosDaDieta(e);
-  const habitos = [...new Set([hs.passos?.h, hs.andares?.h].filter(Boolean))];
-  return habitos.map((x) => cartaoHabito(x)).filter(Boolean);
-}
-
 /** Creatina: tomou hoje? e há quantos dias seguidos. */
 function cartaoCreatina(cr, e) {
   const g = e.nutricao.metas.creatinaG;
@@ -305,7 +317,7 @@ function cartaoSemana(e) {
 // ---------------------------------------------------------------------
 
 /** Peso, altura, sexo e nascimento: o mínimo pra calcular o gasto do dia. */
-function abrirCorpo() {
+export function abrirCorpo() {
   const e = S.estado;
   const c = e.nutricao.corpo ?? {};
   const w = { sexo: c.sexo ?? '', peso: c.pesoKg ? fmt(c.pesoKg) : '', altura: c.alturaCm ? String(c.alturaCm) : '', nasc: e.perfil.nascimento || '' };
@@ -337,7 +349,8 @@ function abrirCorpo() {
 }
 
 const CAMPOS_META = [
-  { id: 'kcal', rot: 'Calorias do dia', un: 'kcal', min: 800, max: 6000 },
+  { id: 'deficit', rot: 'Déficit do dia', un: 'kcal', min: 0, max: 2000 },
+  { id: 'kcal', rot: 'Calorias pra comer', un: 'kcal', min: 800, max: 6000 },
   { id: 'p', rot: 'Proteína', un: 'g', min: 0, max: 500 },
   { id: 'c', rot: 'Carboidrato', un: 'g', min: 0, max: 900 },
   { id: 'g', rot: 'Gordura', un: 'g', min: 0, max: 300 },
@@ -345,16 +358,27 @@ const CAMPOS_META = [
   { id: 'creatinaG', rot: 'Creatina', un: 'g', min: 1, max: 20 },
 ];
 
-/** As metas do dia. "Calcular pelo peso": 2 g/kg de proteína, 0,8 g/kg de gordura e o resto em carbo. */
-function abrirMetas() {
+/**
+ * As metas do dia. A de DÉFICIT é a que acende a ofensiva da Dieta (déficit feito ÷ meta, com a mesma meta
+ * do dia dos outros hábitos). "Calcular calorias": o gasto do dia inteiro de hoje menos o déficit.
+ * "Calcular pelo peso": 2 g/kg de proteína, 0,8 g/kg de gordura e o resto em carbo.
+ */
+export function abrirMetas() {
   const e = S.estado;
   const w = Object.fromEntries(CAMPOS_META.map((c) => [c.id, String(e.nutricao.metas[c.id] ?? METAS_PADRAO[c.id])]));
   const area = h('div', { class: 'dt-modal' });
   const peso = e.nutricao.corpo?.pesoKg;
+  const gastoHoje = gastoDoDia(e, S.hoje, { diaInteiro: true });
   const desenhar = () => area.replaceChildren(
+    h('p', { class: 'ajuda' }, 'A ofensiva da Dieta acende pelo déficit: quanto você comeu abaixo do que o corpo gastou (basal + dia a dia + digestão + passos, escadas e treino). Bater a meta do dia (a mesma dos outros hábitos) dessa conta já vale.'),
     h('div', { class: 'dt-metas-grade' }, CAMPOS_META.map((c) => h('div', { class: 'campo' },
       h('label', null, `${c.rot} (${c.un})`),
       h('input', { type: 'text', inputmode: 'decimal', value: w[c.id], onInput: (ev) => (w[c.id] = ev.target.value) })))),
+    gastoHoje ? h('button', { class: 'btn-secundario', onClick: () => {
+      const def = numeroLivre(w.deficit) ?? METAS_PADRAO.deficit;
+      w.kcal = String(Math.max(800, Math.round((gastoHoje.total - def) / 50) * 50));
+      desenhar();
+    } }, `Calcular calorias pelo déficit (hoje o corpo gasta ≈ ${fmt(gastoHoje.total, 0)} kcal)`) : null,
     peso ? h('button', { class: 'btn-secundario', onClick: () => {
       const kc = numeroLivre(w.kcal) || METAS_PADRAO.kcal;
       const p = Math.round(peso * 2), g = Math.round(peso * 0.8);
@@ -370,7 +394,12 @@ function abrirMetas() {
       if (n == null || n < c.min || n > c.max) return avisar(`${c.rot}: entre ${fmt(c.min, 0)} e ${fmt(c.max, 0)} ${c.un}`);
       novas[c.id] = Math.round(n);
     }
-    mudar((st) => (st.nutricao.metas = { ...st.nutricao.metas, ...novas }));
+    mudar((st) => {
+      st.nutricao.metas = { ...st.nutricao.metas, ...novas };
+      // o hábito da dieta guarda o mesmo teto de kcal (vale quando não dá pra saber o gasto)
+      const par = habitosDaDieta(st).kcal;
+      if (par?.m.limite) par.m.meta = novas.kcal;
+    });
     modal.fechar();
   };
   const modal = abrirModal('Metas da dieta', area, { pe: [h('button', { class: 'btn-secundario', onClick: () => modal.fechar() }, 'Cancelar'), h('button', { class: 'btn-primario', onClick: salvar }, 'Salvar')] });
@@ -397,6 +426,6 @@ function desenhar(raiz) {
         h('button', { class: 'btn-texto', onClick: abrirCorpo }, 'corpo'),
         h('button', { class: 'btn-texto', onClick: abrirMetas }, 'metas'))),
     h('div', { class: 'dt-grade' },
-      h('div', { class: 'dt-col-a' }, cartaoSaldo(s), cartaoMacros(e, s.consumo), cartaoComidas(e, s.consumo)),
-      h('div', { class: 'dt-col-b' }, cartaoAgua(aguaDoDia(e, S.dia)), cartaoCreatina(creatinaDoDia(e, S.dia), e), ...cartoesMovimento(e), cartaoGasto(s.gasto), cartaoSemana(e))));
+      h('div', { class: 'dt-col-a' }, cartaoSaldo(e, s), cartaoMacros(e, s.consumo), cartaoComidas(e, s.consumo)),
+      h('div', { class: 'dt-col-b' }, cartaoAgua(aguaDoDia(e, S.dia)), cartaoCreatina(creatinaDoDia(e, S.dia), e), cartaoGasto(s.gasto), cartaoSemana(e))));
 }

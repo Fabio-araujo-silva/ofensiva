@@ -10,7 +10,7 @@ import {
   treinosDoCsv, rotinasDosTreinos, rotinaDaApi, treinoDaApi, importarTreinos, treinoDoDia, resumoSeries, volume, totalSeries,
   rotinasDoTexto, chaveTitulo,
 } from './treino.js';
-import { habitosDaDieta } from './nutri.js';
+import { habitosDaDieta, habitosDoTreino } from './nutri.js';
 
 const NOMES_DIA = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 const chaveHevy = () => chaveLocal('ofensiva:hevy-chave'); // a chave da API do Hevy fica só neste aparelho (e por conta)
@@ -392,7 +392,7 @@ export function renderTreino() {
       h('h2', { class: 'secao' }, 'Treino'),
       h('span', { class: 'nota-dia' }, passado ? dataMedia(S.dia) : rotina ? `hoje: ${rotina.titulo}` : 'hoje')),
     h('div', { class: 'tr-grade' },
-      // o hábito da academia mora aqui (saiu da lista de Hábitos): feito, descanso e a etiqueta do treino
-      h('div', { class: 'tr-col-a' }, habitosDaDieta(e).treino ? cartaoHabito(habitosDaDieta(e).treino) : null, cartaoDoDia(e), cartaoPlano(e)),
+      // a academia e o cardio moram aqui (saíram da lista de Hábitos), com o próprio cartão de cada um
+      h('div', { class: 'tr-col-a' }, ...habitosDoTreino(e).map((x) => cartaoHabito(x)), cartaoDoDia(e), cartaoPlano(e)),
       h('div', { class: 'tr-col-b' }, cartaoRotinas(e), cartaoHistorico(e)))));
 }

@@ -444,7 +444,7 @@ function definir(hab, fn) {
 function cardHabito(hab) {
   const e = S.estado;
   const v = valorDe(e, hab, S.dia);
-  const r = progresso(hab, v, S.dia);
+  const r = prog(e, hab, S.dia); // prog: a Dieta vai pelo déficit
   const k = ofensivaHabito(e, hab, S.hoje);
   const corpo =
     hab.tipo === 'numero' ? corpoNumero(hab, v)
@@ -971,7 +971,7 @@ $('#ano').addEventListener('mouseover', (ev) => {
     const hab = e.habitos.find((x) => x.id === c.dataset.h);
     if (!hab) return;
     const v = valorDe(e, hab, d);
-    const r = progresso(hab, v, d);
+    const r = prog(e, hab, d);
     linha = `${r.descanso ? 'descanso' : pct(r.p)} · ${detalheValor(hab, v)}`;
   }
   dica.replaceChildren(h('b', null, titulo), h('span', null, linha));
