@@ -167,3 +167,30 @@ export async function novoLink(c, grupoId, usuarioId) {
   await c.query('UPDATE grupos SET codigo = $2 WHERE id = $1', [g.id, codigo]);
   return codigo;
 }
+
+/** Tira alguém do grupo. Se era o dono, o mais antigo herda; se ninguém sobrou, o grupo acaba. */
+async function tirar(c, g, usuarioId, tipo, autorId) {
+  await c.query('DELETE FROM grupo_membros WHERE grupo_id = $1 AND usuario_id = $2', [g.id, usuarioId]);
+  const resto = (await c.query('SELECT usuario_id FROM grupo_membros WHERE grupo_id = $1 ORDER BY entrou_em LIMIT 1', [g.id])).rows[0];
+  if (!resto) {
+    await c.query('DELETE FROM grupos WHERE id = $1', [g.id]);
+    return { acabou: true };
+  }
+  if (g.dono_id === usuarioId) await c.query('UPDATE grupos SET dono_id = $2 WHERE id = $1', [g.id, resto.usuario_id]);
+  await c.query('INSERT INTO grupo_eventos (grupo_id, usuario_id, tipo, dados) VALUES ($1, $2, $3, $4)', [g.id, autorId, tipo, { quem: usuarioId }]);
+  return { acabou: false };
+}
+
+export async function sairDoGrupo(c, grupoId, usuarioId) {
+  const g = await grupoDaPessoa(c, grupoId, usuarioId);
+  return tirar(c, g, usuarioId, 'saiu', usuarioId);
+}
+
+export async function removerMembro(c, grupoId, usuarioId, alvoId) {
+  const g = await grupoDaPessoa(c, grupoId, usuarioId);
+  soDono(g, usuarioId);
+  if (Number(alvoId) === usuarioId) throw new ErroDisputa(400, 'Pra sair do grupo, use Sair.');
+  const alvo = (await c.query('SELECT 1 FROM grupo_membros WHERE grupo_id = $1 AND usuario_id = $2', [g.id, Number(alvoId) || 0])).rows[0];
+  if (!alvo) throw new ErroDisputa(404, 'Essa pessoa não está no grupo.');
+  return tirar(c, g, Number(alvoId), 'removido', usuarioId);
+}
