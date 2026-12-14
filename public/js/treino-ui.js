@@ -192,6 +192,7 @@ function cartaoPlano(e) {
 /** As rotinas importadas (toque pra ver os exercícios) e o botão de importar. */
 function cartaoRotinas(e) {
   const rotinas = e.treino.rotinas;
+  if (!rotinas.length) return null; // sem rotinas, o cartão do dia já chama pra importar
   const quando = e.treino.importadoEm ? new Date(e.treino.importadoEm).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }) : null;
   return h('div', { class: 'card tr-rotinas' },
     h('div', { class: 'dt-cab' },
