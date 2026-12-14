@@ -334,6 +334,8 @@ function irPara(d, { rolar = false } = {}) {
   S.dia = d;
   render();
   if (!rolar) return;
+  // trocou o dia pelo topo estando na Disputa: volta pro feed, no registro desse dia
+  if (naDisputa()) { location.hash = '#registro'; return; }
   const r = $('#registro').getBoundingClientRect();
   if (r.top > innerHeight - 140 || r.bottom < 90) $('#registro').scrollIntoView({ behavior: 'smooth' });
 }
@@ -972,8 +974,27 @@ $('#ano').addEventListener('click', (ev) => {
 });
 
 // =====================================================================
-// página única: o menu leva às seções pelo # (hoje, tarefas, hábitos, ano, matérias, agenda)
+// página única: o menu leva às seções pelo # (hoje, tarefas, hábitos, ano, matérias, agenda);
+// a Disputa é a exceção: #disputa abre uma tela só dela, fora do feed
 // =====================================================================
+const naDisputa = () => location.hash === '#disputa';
+
+/**
+ * Mostra a tela certa pro # atual (o feed ou a Disputa). Devolve true se trocou de tela:
+ * aí a rolagem é daqui (a Disputa abre no topo; voltando pro feed, vai direto à seção do #),
+ * porque o navegador não consegue rolar até uma seção que estava escondida.
+ */
+function aplicarTela() {
+  const disputa = naDisputa();
+  if (document.body.classList.contains('tela-disputa') === disputa) return false;
+  document.body.classList.toggle('tela-disputa', disputa);
+  const alvo = !disputa && location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  if (alvo) alvo.scrollIntoView({ behavior: 'instant' });
+  else window.scrollTo({ top: 0, behavior: 'instant' });
+  aposDesenhar();
+  return true;
+}
+
 /** Botão "Pomodoro" do topo: vira um mini relógio na cor da matéria quando o timer está rodando. */
 function renderBotaoPomodoro() {
   const b = $('#btn-foco');
@@ -1056,8 +1077,13 @@ async function iniciar() {
   $('#marca-fogo').innerHTML = ICONES.fogo;
   $('#btn-ajustes').addEventListener('click', () => abrirAjustes());
   $('#btn-foco').addEventListener('click', () => abrirFoco());
-  // o navegador já rola até o # (com scroll-behavior: smooth); "Hoje" (#) volta pro topo
-  addEventListener('hashchange', () => { if (location.hash.length <= 1) window.scrollTo({ top: 0 }); });
+  // o navegador já rola até o # (com scroll-behavior: smooth); "Hoje" (#) volta pro topo.
+  // A Disputa (#disputa) é uma tela à parte: trocar de tela dá a rolagem pra aplicarTela.
+  aplicarTela();
+  addEventListener('hashchange', () => {
+    if (aplicarTela()) return;
+    if (location.hash.length <= 1) window.scrollTo({ top: 0 });
+  });
   try {
     await carregar();
   } catch (e) {
@@ -1072,7 +1098,7 @@ async function iniciar() {
   iniciarClaudinho({ contexto: contextoClaudinho, temChave: () => S.claude.configurada });
   render();
   // abriu já com #agenda, #materias…: o conteúdo só existe agora, então rola até ele
-  if (location.hash.length > 1) requestAnimationFrame(() => document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ behavior: 'instant' }));
+  if (location.hash.length > 1 && !naDisputa()) requestAnimationFrame(() => document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ behavior: 'instant' }));
   iniciarMovimento();
   iniciarNavMais();
   iniciarDisputa();

@@ -175,7 +175,11 @@ export async function conferirConvite() {
   });
 }
 
-const irParaDisputa = () => setTimeout(() => document.getElementById('disputa')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+/** Abre a tela da Disputa (ela fica fora do feed, no #disputa); já nela, volta pro topo. */
+const irParaDisputa = () => setTimeout(() => {
+  if (location.hash === '#disputa') window.scrollTo({ top: 0, behavior: 'smooth' });
+  else location.hash = '#disputa';
+}, 120);
 
 /** Ajustes do grupo: nome (dono), link novo (dono), tirar alguém (dono) e sair. */
 function abrirAjustesGrupo(p) {

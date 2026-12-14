@@ -1,4 +1,7 @@
 /* ---------- aba Disputa ---------- */
+/* tela à parte: com #disputa só ela aparece (o app.js põe .tela-disputa no body); fora dela, não entra no feed */
+body:not(.tela-disputa) .disputa-vista { display: none; }
+body.tela-disputa .app > :not(.disputa-vista) { display: none; }
 .disputa-vista { display: flex; flex-direction: column; max-width: 1100px; width: 100%; margin: 0 auto; }
 .ds-grade { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .ds-col-a, .ds-col-b { display: flex; flex-direction: column; gap: 16px; min-width: 0; }

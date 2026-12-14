@@ -24,7 +24,8 @@ function medir() {
     // o "Mais" do celular responde por várias seções (as abas que ele guarda)
     for (const id of (a.dataset.secs ?? a.dataset.sec).split(' ')) {
       const el = document.getElementById(id);
-      if (el) secoes.push({ a, topo: el.getBoundingClientRect().top + scrollY });
+      // seção escondida (a Disputa fora da tela dela, ou o feed com a Disputa aberta) não tem posição
+      if (el?.getClientRects().length) secoes.push({ a, topo: el.getBoundingClientRect().top + scrollY });
     }
   }
   secoes.sort((x, y) => x.topo - y.topo);
@@ -43,7 +44,9 @@ export function atualizarNav() {
   // a seção "da vez" é a última cujo topo já passou de ~1/3 da tela (no fim da página, a última)
   const linha = medidas.max > 0 && scrollY >= medidas.max - 4 ? Infinity : scrollY + innerHeight * 0.36;
   ativa = abas.querySelector('a[data-sec="topo"]');
-  for (const s of secoes) if (s.topo <= linha) ativa = s.a;
+  // a Disputa é uma tela à parte: com ela aberta, a aba dela fica acesa em qualquer rolagem
+  if (corpo.classList.contains('tela-disputa')) ativa = abas.querySelector('a[data-sec="disputa"]') ?? ativa;
+  else for (const s of secoes) if (s.topo <= linha) ativa = s.a;
   for (const a of pos.keys()) {
     const on = a === ativa;
     if (a.classList.contains('ativo') === on) continue;
