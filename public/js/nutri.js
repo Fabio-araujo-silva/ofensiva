@@ -56,3 +56,27 @@ export const kcalPorAndar = ({ pesoKg }) => (pesoKg * 9.81 * 3) / 4184 / 0.25;
 
 /** Musculação: ~2,5 kcal por kg por hora além do repouso (MET ~3,5). */
 export const kcalDeMusculacao = ({ pesoKg }, minutos) => Math.round(2.5 * pesoKg * (minutos / 60));
+
+const sem = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const vivos = (e) => (e.habitos || []).filter((h) => h && !h.arquivado);
+function metricaCom(e, teste) {
+  for (const h of vivos(e)) for (const m of h.metricas || []) if (m?.id && teste(h, m)) return { h, m };
+  return null;
+}
+
+/**
+ * Os hábitos que conversam com a dieta, achados pelo formato (cada pessoa monta os seus):
+ * calorias, água, creatina, passos, andares e o treino de academia.
+ */
+export function habitosDaDieta(e) {
+  const un = (m) => sem(m.unidade);
+  const rot = (h, m) => sem(`${h.nome} ${m.nome ?? ''}`);
+  const kcal = metricaCom(e, (h, m) => un(m) === 'kcal' && m.limite && !/gast|queim|cardio|exerc|trein|corr/.test(rot(h, m)))
+    ?? metricaCom(e, (h, m) => un(m) === 'kcal' && /diet|calor|comid|aliment/.test(rot(h, m)));
+  const agua = metricaCom(e, (h, m) => ['ml', 'l', 'litro', 'litros'].includes(un(m)) && /agua|hidrat/.test(rot(h, m)));
+  const passos = metricaCom(e, (h, m) => /passo/.test(`${un(m)} ${rot(h, m)}`));
+  const andares = metricaCom(e, (h, m) => /andar|escada|degrau/.test(`${un(m)} ${rot(h, m)}`));
+  const creatina = vivos(e).find((h) => /creatin/.test(sem(h.nome))) ?? null;
+  const treino = vivos(e).find((h) => h.tipo === 'simnao' && /academ|trein|muscul|gym|malha/.test(sem(h.nome))) ?? null;
+  return { kcal, agua, passos, andares, creatina, treino };
+}
