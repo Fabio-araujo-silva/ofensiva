@@ -321,6 +321,24 @@ function cartaoSemana(e) {
 // ajustes: corpo e metas
 // ---------------------------------------------------------------------
 
+/**
+ * Troca a meta de déficit (kcal/dia) e, com o corpo preenchido, recalcula as calorias pra comer
+ * (gasto do dia − déficit, de 50 em 50), levando junto o teto do hábito da dieta.
+ * → null (fora da faixa) ou { deficit, kcal } (kcal = null quando não dá pra saber o gasto).
+ */
+export function definirMetaDeDeficit(valor) {
+  const def = Math.round(Number(valor));
+  if (!(def >= 0 && def <= 2000)) return null;
+  const gasto = gastoDoDia(S.estado, S.hoje, { diaInteiro: true });
+  const kcal = gasto?.total ? Math.max(800, Math.round((gasto.total - def) / 50) * 50) : null;
+  mudar((st) => {
+    st.nutricao.metas = { ...st.nutricao.metas, deficit: def, ...(kcal ? { kcal } : {}) };
+    const par = habitosDaDieta(st).kcal;
+    if (kcal && par?.m.limite) par.m.meta = kcal;
+  });
+  return { deficit: def, kcal };
+}
+
 /** Peso, altura, sexo e nascimento: o mínimo pra calcular o gasto do dia. */
 export function abrirCorpo() {
   const e = S.estado;

@@ -6,7 +6,7 @@ import { S, mudar, render, abrirModal, avisar, botaoConfirmar, copiaRecuperavel,
 import { TIPOS, PALETA, instanciar, descricaoMeta, normalizar } from './habitos.js';
 import { SUGESTOES, modeloVazio } from './sugestoes.js';
 import { MACROS, macroSugerido, macroDe } from './macros.js';
-import { abrirCorpo, abrirMetas } from './dieta.js';
+import { abrirCorpo, abrirMetas, definirMetaDeDeficit } from './dieta.js';
 import { METAS_PADRAO, metaDeDeficit, fatorDeAtividade } from './nutri.js';
 
 const EMOJIS = ['💧', '👟', '📚', '🏋️', '📖', '😴', '🧘', '🗣️', '💻', '🥗', '✍️', '🤸', '🏮', '🎸', '🧠', '🏃', '🚴', '🍎', '☀️', '🧹', '💊', '📵', '🎨', '⭐'];
@@ -243,13 +243,26 @@ export function abrirNovoHabito() {
 // ajustes
 // =====================================================================
 /** Dieta nos Ajustes: o corpo (pro gasto) e as metas — déficit (acende a ofensiva), calorias e macros. */
-function blocoDieta(e, fecharAjustes) {
+function blocoDieta(e, fecharAjustes, redesenhar) {
   const c = e.nutricao?.corpo ?? {};
   const m = { ...METAS_PADRAO, ...(e.nutricao?.metas ?? {}) };
+  // a meta de déficit direto aqui: digita e salva (as calorias pra comer acompanham)
+  const salvarDeficit = (ev) => {
+    ev.preventDefault();
+    const n = numeroLivre(ev.target.elements.deficit.value);
+    const r = n == null ? null : definirMetaDeDeficit(n);
+    if (!r) return avisar('Meta de déficit entre 0 e 2.000 kcal por dia');
+    avisar(`Meta de déficit: −${fmt(r.deficit, 0)} kcal/dia${r.kcal ? ` · comer ≈ ${fmt(r.kcal, 0)} kcal` : ''}`);
+    redesenhar?.();
+  };
   const corpoTxt = c.pesoKg ? `${fmt(c.pesoKg)} kg · ${c.alturaCm} cm · ${c.sexo === 'f' ? 'feminino' : 'masculino'} · fator ${fmt(fatorDeAtividade(c), 2)}` : 'não preenchido (sem ele não dá pra saber o gasto nem o déficit)';
   return h('div', { class: 'bloco' },
     h('h4', null, 'Dieta'),
-    h('p', { class: 'ajuda' }, `Meta de déficit: −${fmt(metaDeDeficit(e), 0)} kcal/dia · comer ≈ ${fmt(m.kcal, 0)} kcal · proteína ${fmt(m.p, 0)} g, carbo ${fmt(m.c, 0)} g, gordura ${fmt(m.g, 0)} g.`),
+    h('form', { class: 'linha aj-deficit', onSubmit: salvarDeficit },
+      h('label', { for: 'aj-deficit' }, 'Meta de déficit'),
+      h('span', { class: 'aj-deficit-campo' }, '−', h('input', { id: 'aj-deficit', name: 'deficit', type: 'text', inputmode: 'numeric', autocomplete: 'off', value: fmt(metaDeDeficit(e), 0).replace(/\./g, '') }), 'kcal/dia'),
+      h('button', { class: 'btn-primario', type: 'submit' }, 'Salvar meta')),
+    h('p', { class: 'ajuda' }, `Comer ≈ ${fmt(m.kcal, 0)} kcal · proteína ${fmt(m.p, 0)} g, carbo ${fmt(m.c, 0)} g, gordura ${fmt(m.g, 0)} g. Ao salvar o déficit, as calorias pra comer acompanham (gasto do dia − déficit). 500 kcal/dia ≈ 0,45 kg de gordura por semana.`),
     h('p', { class: 'ajuda' }, `Corpo: ${corpoTxt}. A ofensiva da Dieta acende pelo déficit do dia (gasto = basal × fator da semana de treinos + passos e escadas).`),
     h('div', { class: 'linha' },
       h('button', { class: 'btn-secundario', onClick: () => { fecharAjustes(); abrirMetas(); } }, 'Metas (déficit, calorias, macros)'),
@@ -330,7 +343,7 @@ export function abrirAjustes() {
         h('p', { class: 'ajuda' }, 'A média é de todos os hábitos do dia. Cada hábito também tem a própria ofensiva, que conta só os dias em que bateu 100% (ou descanso).'),
         h('label', { class: 'alternar' }, h('input', { type: 'checkbox', checked: e.perfil.som !== false, onChange: (ev) => mudar((st) => (st.perfil.som = ev.target.checked)) }), 'Sons de comemoração')),
 
-      blocoDieta(e, () => modal.fechar()),
+      blocoDieta(e, () => modal.fechar(), () => desenhar()),
 
       h('div', { class: 'bloco' },
         h('div', { class: 'linha' }, h('h4', { class: 'cresce' }, 'Hábitos'), h('button', { class: 'btn-primario', onClick: () => { modal.fechar(); abrirNovoHabito(); } }, svg(ICONES.mais), 'Novo hábito')),
