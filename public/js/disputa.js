@@ -12,6 +12,7 @@ import { MACROS } from './macros.js';
 import { placarDaSemana, diasDaSemana } from './placar.js';
 import { ESPECIES, CORES, ACESSORIOS, MAX_BICHINHOS, estagioDe, humorDe, HUMORES } from './bichinhos-dados.js';
 import { svgBichinho } from './bichinhos.js';
+import { confete, som } from './efeitos.js';
 
 const V = {
   grupos: null, // [{ id, nome, dono, membros }]
@@ -560,4 +561,42 @@ function conferirTrofeu(p) {
   vistos = [...vistos.slice(-60), chave];
   try { localStorage.setItem(LS_TROFEUS(), JSON.stringify(vistos)); } catch {}
   if ((t.resultado?.placar ?? []).some((l) => l.id === p.eu)) setTimeout(() => cerimonia(p, t), 600);
+}
+
+/** A premiação: tela escura, holofote, o troféu cai, o pódio sobe com os bichinhos e chove confete. */
+function cerimonia(p, t) {
+  document.querySelector('.cer-fundo')?.remove();
+  const placar = t.resultado?.placar ?? [];
+  const venc = new Set(t.resultado?.vencedores ?? []);
+  const top = placar.slice(0, 3);
+  const ordemPodio = top.length === 3 ? [top[1], top[0], top[2]] : top.length === 2 ? [top[1], top[0]] : top; // 2º, 1º, 3º
+  const ganhei = venc.has(p.eu);
+  const bichoDe = (id) => p.membros.find((m) => m.id === id)?.bichinhos?.[0] ?? null;
+  const fechar = () => { fundo.classList.add('saindo'); setTimeout(() => fundo.remove(), 400); removeEventListener('keydown', esc); };
+  const esc = (ev) => { if (ev.key === 'Escape') fechar(); };
+  const fundo = h('div', { class: `cer-fundo ${ganhei ? 'ganhei' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Premiação da semana', onClick: fechar },
+    h('div', { class: 'cer-luz' }),
+    h('div', { class: 'cer-cena', onClick: (ev) => ev.stopPropagation() },
+      h('p', { class: 'cer-semana' }, `Semana de ${dataMedia(t.resultado.segunda)} a ${dataMedia(t.resultado.domingo)}`),
+      h('div', { class: 'cer-trofeu', 'aria-hidden': 'true' }, '🏆'),
+      h('h2', { class: 'cer-tit' }, venc.size ? (ganhei ? (venc.size > 1 ? 'Troféu dividido — e um é seu!' : 'O troféu é seu! 🎉') : `${[...venc].map((id) => nomeDe(p, id)).join(' e ')} ${venc.size > 1 ? 'dividem' : 'leva'} o troféu`) : 'Ninguém pontuou nessa semana'),
+      h('div', { class: 'cer-podio' }, ordemPodio.map((l) => {
+        const lugar = top.indexOf(l) + 1;
+        const b = bichoDe(l.id);
+        return h('div', { class: `cer-degrau d${l.posicao}`, style: { '--c': corDe(p, l.id), '--atraso': `${(4 - lugar) * 0.25 + 0.6}s` } },
+          h('div', { class: 'cer-quem' },
+            b ? h('span', { class: 'cer-bicho', html: svgBichinho(b, l.posicao === 1 ? 'radiante' : 'feliz') }) : rosto(l, corDe(p, l.id)),
+            h('b', null, l.id === p.eu ? 'Você' : l.nome),
+            h('small', null, pct(l.media))),
+          h('div', { class: 'cer-bloco' }, h('span', null, MEDALHA[l.posicao - 1] ?? `${l.posicao}º`)));
+      })),
+      placar.length > 3 ? h('p', { class: 'cer-resto' }, placar.slice(3).map((l) => `${l.posicao}º ${l.id === p.eu ? 'você' : l.nome} ${pct(l.media)}`).join(' · ')) : null,
+      h('button', { class: 'btn-primario cer-ok', onClick: fechar }, ganhei ? 'Bora defender o título 💪' : 'Bora pra próxima semana 🔥')));
+  document.body.append(fundo);
+  addEventListener('keydown', esc);
+  if (S.estado?.perfil?.som !== false) setTimeout(() => som('ofensiva'), 700);
+  const chuva = () => { if (!fundo.isConnected) return; confete(innerWidth / 2, innerHeight * 0.3, ['#ffc857', '#ff9a3c', '#fff6d5', '#8ec5f5', '#f4a3b0'], 90); };
+  setTimeout(chuva, 1300);
+  setTimeout(chuva, 2300);
+  if (ganhei) setTimeout(chuva, 3300);
 }
