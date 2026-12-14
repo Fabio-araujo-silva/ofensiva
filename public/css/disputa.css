@@ -192,7 +192,7 @@
 
 /* ---------- a cerimônia ---------- */
 /* opaca e abaixo do confete (95), mas acima de todo o resto */
-.cer-fundo { position: fixed; inset: 0; z-index: 94; display: grid; place-items: center; padding: 20px; background: radial-gradient(70% 60% at 50% 30%, rgb(38, 27, 10), rgb(5, 5, 9) 75%); animation: cer-entra .5s var(--ease); overflow: auto; }
+.cer-fundo { position: fixed; inset: 0; z-index: 94; display: grid; place-items: center; padding: 20px; background: radial-gradient(70% 60% at 50% 30%, rgb(38, 27, 10), rgb(5, 5, 9) 75%); animation: cer-entra .5s var(--ease); overflow: hidden auto; }
 .cer-fundo.saindo { animation: cer-sai .4s var(--ease) forwards; }
 @keyframes cer-entra { from { opacity: 0; } }
 @keyframes cer-sai { to { opacity: 0; } }
