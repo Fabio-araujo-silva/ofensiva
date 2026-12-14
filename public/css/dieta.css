@@ -86,7 +86,10 @@
 .dt-creatina .ajuda { margin: 0; }
 
 /* comidas */
-.dt-form { display: grid; grid-template-columns: 130px minmax(0, 1fr) repeat(4, 64px) 44px; gap: 6px; }
+.dt-form { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) 48px; gap: 6px; }
+.dt-form select { grid-column: span 2; }
+.dt-f-nome { grid-column: span 4; }
+.dt-form input[name="kcal"] { grid-column: span 2; }
 .dt-form select, .dt-form input { min-width: 0; padding: 10px 10px; border-radius: 12px; border: 1px solid var(--borda); background: var(--campo); color: var(--texto); font: inherit; font-weight: 700; }
 .dt-form select { background: var(--solido); }
 .dt-f-num { text-align: center; }
@@ -131,13 +134,10 @@
   .dt-comidas { order: 5; } .dt-gasto { order: 6; } .dt-semana { order: 7; }
 }
 @media (max-width: 640px) {
-  .dt-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .dt-form select { grid-column: 1 / -1; }
-  .dt-f-nome { grid-column: 1 / -1; }
+  .dt-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dt-form select, .dt-f-nome { grid-column: 1 / -1; }
   .dt-form input[name="kcal"] { grid-column: span 2; }
-  .dt-form input[name="p"], .dt-form input[name="c"] { grid-column: span 1; }
-  .dt-form input[name="g"] { grid-column: span 2; }
-  .dt-f-ok { grid-column: span 2; min-height: 42px; }
+  .dt-f-ok { min-height: 42px; }
   .dt-barra { grid-template-columns: 54px minmax(0, 1fr) 80px; font-size: 12.5px; }
   .dt-resta { align-items: flex-start; text-align: left; flex-direction: row; flex-wrap: wrap; gap: 0 8px; align-items: baseline; width: 100%; }
   .dt-ref li { grid-template-columns: minmax(0, 1fr) 48px 32px; }
