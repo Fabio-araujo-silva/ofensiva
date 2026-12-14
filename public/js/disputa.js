@@ -246,3 +246,32 @@ function haQuanto(iso) {
 
 const nomeDe = (p, id) => (id === p.eu ? 'Você' : p.membros.find((m) => m.id === id)?.nome ?? 'Alguém');
 const macroOf = (resumo, id) => resumo?.macros?.[id] ?? { tem: false, ofensiva: 0, hoje: 0, dias: {} };
+
+// ---------------------------------------------------------------------
+// placar da semana (ao vivo)
+// ---------------------------------------------------------------------
+const MEDALHA = ['🥇', '🥈', '🥉'];
+
+function cartaoPlacar(p) {
+  const seg = inicioSemana(p.hoje);
+  const placar = placarDaSemana(p.membros, seg, p.hoje);
+  const diasFaltam = 6 - diasDaSemana(seg, p.hoje).length + 1;
+  const lider = placar[0];
+  return h('div', { class: 'card ds-placar' },
+    h('div', { class: 'dt-cab' },
+      h('h3', null, '🏆 Placar da semana'),
+      h('span', { class: 'dt-pilula' }, diasFaltam > 0 ? `fecha domingo · faltam ${diasFaltam} ${diasFaltam === 1 ? 'dia' : 'dias'}` : 'fecha hoje à meia-noite')),
+    h('ol', { class: 'ds-ranking' }, placar.map((l) => {
+      const eu = l.id === p.eu;
+      return h('li', { class: `${eu ? 'eu' : ''} ${l.posicao === 1 && l.media > 0 ? 'lider' : ''}`, style: { '--c': corDe(p, l.id) } },
+        h('span', { class: 'ds-pos' }, l.media > 0 && l.posicao <= 3 ? MEDALHA[l.posicao - 1] : `${l.posicao}º`),
+        rosto(l, corDe(p, l.id)),
+        h('div', { class: 'ds-rk-meio' },
+          h('b', null, eu ? 'Você' : l.nome),
+          h('div', { class: 'ds-rk-macros' }, MACROS.map((m) => h('span', { title: `${m.nome}: ${pct(l.macros[m.id])} na semana`, style: { '--c': m.cor } }, h('i', { style: { width: `${Math.round(l.macros[m.id] * 100)}%` } }))))),
+        h('div', { class: 'ds-rk-media' }, h('b', null, pct(l.media)), h('small', null, 'média')));
+    })),
+    lider && lider.media > 0 && placar.length > 1
+      ? h('p', { class: 'ajuda' }, placar.filter((l) => l.posicao === 1).length > 1 ? 'Empate no topo: se ficar assim, o troféu é dividido.' : `${lider.id === p.eu ? 'Você está' : `${lider.nome} está`} na frente com ${pct(lider.media)}. Conta: média do % de Estudo, Treino e Dieta em cada dia da semana (dia sem registro = 0).`)
+      : h('p', { class: 'ajuda' }, placar.length < 2 ? 'Chame alguém pelo link pra disputa começar.' : 'Ninguém pontuou ainda nesta semana.'));
+}
