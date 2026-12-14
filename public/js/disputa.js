@@ -412,7 +412,7 @@ function sincronizarArena(p) {
 
 /** A cada passo: cada bichinho anda um pouco; às vezes dois se encontram e brincam. */
 function passearTodos() {
-  if (document.visibilityState !== 'visible' || !arena.el?.isConnected) return;
+  if (document.visibilityState !== 'visible' || !V.visivel || !arena.el?.isConnected) return;
   const lista = [...arena.bichos.values()];
   for (const b of lista) {
     if (b.ocupadoAte > Date.now()) continue;
