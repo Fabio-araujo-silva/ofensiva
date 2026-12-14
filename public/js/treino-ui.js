@@ -167,3 +167,54 @@ function cartaoDoDia(e) {
           h('label', { class: 'tr-min' }, h('input', { type: 'number', min: '5', max: '300', step: '5', value: String(minutos), 'aria-label': 'minutos de treino', 'data-campo': 'tr-min', onInput: (ev) => (minutos = Number(ev.target.value)) }), ' min'),
           h('button', { class: 'btn-primario', onClick: () => { concluir(rotina, minutos); avisar(`💪 ${rotina.titulo} concluído!`); } }, 'Concluir treino'))) : null);
 }
+
+/** O plano da semana: em cada dia, uma rotina, descanso ou nada. */
+function cartaoPlano(e) {
+  const rotinas = e.treino.rotinas;
+  if (!rotinas.length) return null;
+  const hojeDow = diaSemana(S.hoje);
+  const seg = inicioSemana(S.hoje);
+  return h('div', { class: 'card tr-plano' },
+    h('div', { class: 'dt-cab' }, h('h3', null, 'Plano da semana'), h('span', { class: 'ajuda' }, 'o dia sem escolha usa o plano')),
+    h('div', { class: 'tr-plano-grade' }, NOMES_DIA.map((nome, dow) => {
+      const v = e.treino.plano[dow] ?? '';
+      const d = somaDias(seg, dow);
+      const feito = e.treino.dias[d]?.concluido;
+      return h('label', { class: `tr-plano-dia ${dow === hojeDow ? 'hoje' : ''} ${feito ? 'feito' : ''}` },
+        h('span', { class: 'tr-plano-nome' }, h('b', null, LETRAS_SEMANA[dow]), h('span', null, nome), feito ? ' ✓' : ''),
+        h('select', { 'aria-label': `Treino de ${nome}`, onChange: (ev) => planejar(dow, ev.target.value || null) },
+          h('option', { value: '', selected: !v }, '—'),
+          h('option', { value: 'descanso', selected: v === 'descanso' }, '😴 Descanso'),
+          rotinas.map((r) => h('option', { value: r.id, selected: v === r.id }, r.titulo))));
+    })));
+}
+
+/** As rotinas importadas (toque pra ver os exercícios) e o botão de importar. */
+function cartaoRotinas(e) {
+  const rotinas = e.treino.rotinas;
+  const quando = e.treino.importadoEm ? new Date(e.treino.importadoEm).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }) : null;
+  return h('div', { class: 'card tr-rotinas' },
+    h('div', { class: 'dt-cab' },
+      h('h3', null, `Rotinas${rotinas.length ? ` (${rotinas.length})` : ''}`),
+      h('button', { class: 'btn-secundario', onClick: abrirImportar }, rotinas.length ? 'Atualizar do Hevy' : 'Importar do Hevy')),
+    quando ? h('p', { class: 'ajuda' }, `Última importação: ${quando}`) : null,
+    rotinas.length ? h('ul', { class: 'tr-lista' }, rotinas.map((r) => {
+      const aberto = V.aberto === r.id;
+      return h('li', { class: aberto ? 'aberto' : '' },
+        h('button', { class: 'tr-rot', 'aria-expanded': String(aberto), onClick: () => { V.aberto = aberto ? null : r.id; renderTreino(); } },
+          h('b', null, r.titulo),
+          h('small', null, [`${r.exercicios.length} exercícios`, r.vezes ? `feita ${r.vezes}×` : null, r.ultima ? `última ${dataMedia(r.ultima)}` : null, r.fonte === 'api' ? 'rotina do Hevy' : null].filter(Boolean).join(' · '))),
+        aberto ? h('ol', { class: 'tr-rot-exs' }, r.exercicios.map((ex) => h('li', null, h('span', null, ex.titulo), h('small', null, resumoSeries(ex))))) : null,
+        aberto ? h('div', { class: 'tr-rot-acoes' },
+          h('button', { class: 'btn-primario', onClick: () => { escolherRotina(r.id); avisar(`${r.titulo} é o treino de ${S.dia === S.hoje ? 'hoje' : dataMedia(S.dia)}`); } }, S.dia === S.hoje ? 'Treinar hoje' : 'Usar nesse dia'),
+          h('button', { class: 'btn-texto btn-perigo', onClick: () => tirarRotina(r.id) }, 'tirar')) : null);
+    })) : h('p', { class: 'ajuda' }, 'Nenhuma rotina ainda.'));
+}
+
+function tirarRotina(id) {
+  mudar((e) => {
+    e.treino.rotinas = e.treino.rotinas.filter((r) => r.id !== id);
+    for (const k of Object.keys(e.treino.plano)) if (e.treino.plano[k] === id) delete e.treino.plano[k];
+  });
+  V.aberto = null;
+}
