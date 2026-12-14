@@ -711,7 +711,7 @@ export function renderDisputa() {
       h('div', { class: 'ds-col-a' }, cartaoArena(p), cartaoVersus(p), cartaoMural(p)),
       h('div', { class: 'ds-col-b' }, cartaoPlacar(p), cartaoTrofeus(p)));
   }
-  raiz.replaceChildren(cabecalho(p), V.erro && p ? h('p', { class: 'ajuda ds-erro' }, `⚠️ ${V.erro}`) : null, corpo);
+  raiz.replaceChildren(...[cabecalho(p), V.erro && p ? h('p', { class: 'ajuda ds-erro' }, `⚠️ ${V.erro}`) : null, corpo].filter(Boolean));
 }
 
 /** Liga a Disputa: primeira carga, convite pendente, ritmo do tempo real. */
