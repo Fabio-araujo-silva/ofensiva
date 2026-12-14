@@ -391,3 +391,31 @@ export async function painelDoGrupo(c, grupoId, usuarioId, versaoCliente = null,
     eventos,
   };
 }
+
+// ---------- rotas (/api/disputa/…) ----------
+
+/**
+ * Atende uma rota da Disputa já com a pessoa identificada, dentro de uma transação.
+ * → { status, corpo }. Erros esperados viram ErroDisputa (status + mensagem).
+ */
+export async function rotaDisputa(c, metodo, rota, url, usuarioId, corpo) {
+  const p = rota.replace(/^\/api\/disputa/, '') || '/';
+  let m;
+  if (p === '/' && metodo === 'GET') return { status: 200, corpo: { grupos: await listarGrupos(c, usuarioId), bichinhos: await meusBichinhos(c, usuarioId) } };
+  if (p === '/grupos' && metodo === 'POST') return { status: 201, corpo: { grupo: await criarGrupo(c, usuarioId, corpo?.nome) } };
+  if ((m = /^\/grupos\/(\d+)$/.exec(p)) && metodo === 'GET') return { status: 200, corpo: await painelDoGrupo(c, m[1], usuarioId, url.searchParams.get('v')) };
+  if ((m = /^\/grupos\/(\d+)$/.exec(p)) && metodo === 'PATCH') { await renomearGrupo(c, m[1], usuarioId, corpo?.nome); return { status: 200, corpo: { ok: true } }; }
+  if ((m = /^\/grupos\/(\d+)\/link$/.exec(p)) && metodo === 'POST') return { status: 200, corpo: { codigo: await novoLink(c, m[1], usuarioId) } };
+  if ((m = /^\/grupos\/(\d+)\/sair$/.exec(p)) && metodo === 'POST') return { status: 200, corpo: await sairDoGrupo(c, m[1], usuarioId) };
+  if ((m = /^\/grupos\/(\d+)\/membros\/(\d+)$/.exec(p)) && metodo === 'DELETE') return { status: 200, corpo: await removerMembro(c, m[1], usuarioId, m[2]) };
+  if ((m = /^\/grupos\/(\d+)\/interacoes$/.exec(p)) && metodo === 'POST') return { status: 201, corpo: await interagir(c, m[1], usuarioId, corpo) };
+  if ((m = /^\/convites\/([a-z0-9]{6,20})$/i.exec(p)) && metodo === 'GET') return { status: 200, corpo: await verConvite(c, m[1], usuarioId) };
+  if ((m = /^\/convites\/([a-z0-9]{6,20})$/i.exec(p)) && metodo === 'POST') {
+    const r = await aceitarConvite(c, m[1], usuarioId);
+    return { status: 200, corpo: { grupo: { id: r.grupo.id, nome: r.grupo.nome }, novo: r.novo } };
+  }
+  if (p === '/bichinhos' && metodo === 'POST') return { status: 201, corpo: { bichinho: await criarBichinho(c, usuarioId, corpo) } };
+  if ((m = /^\/bichinhos\/(\d+)$/.exec(p)) && metodo === 'PATCH') return { status: 200, corpo: { bichinho: await editarBichinho(c, usuarioId, m[1], corpo) } };
+  if ((m = /^\/bichinhos\/(\d+)$/.exec(p)) && metodo === 'DELETE') { await soltarBichinho(c, usuarioId, m[1]); return { status: 200, corpo: { ok: true } }; }
+  return { status: 404, corpo: { erro: 'rota desconhecida' } };
+}
