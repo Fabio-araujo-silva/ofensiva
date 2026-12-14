@@ -71,3 +71,21 @@ export function recordeMacro(e, macro, hoje, limiar) {
   if (!ini) return 0;
   return maiorSequencia(hoje, ini, (d) => okGeral(notaMacro(e, macro, d), limiar));
 }
+
+/**
+ * O % de cada dia da semana (segunda a domingo) de `dia` pro macro.
+ * Dia futuro = null. Dia sem nada registrado = 0.
+ */
+export function semanaMacro(e, macro, dia, hoje) {
+  const seg = inicioSemana(dia);
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = somaDias(seg, i);
+    return d > hoje ? null : notaMacro(e, macro, d).media;
+  });
+}
+
+/** Média dos dias que já passaram (hoje incluso) numa lista da semanaMacro. */
+export const mediaDosDias = (dias) => {
+  const vale = dias.filter((p) => p != null);
+  return vale.length ? vale.reduce((a, b) => a + b, 0) / vale.length : 0;
+};
