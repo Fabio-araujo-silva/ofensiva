@@ -145,7 +145,7 @@ export function abrirOnboarding() {
       h('span', { class: 'em' }, '🥗'),
       h('div', { class: 'ajuste-campos' },
         h('b', null, 'Sua dieta'),
-        h('span', { class: 'ajuda' }, 'A ofensiva da Dieta acende pelo déficit: comer abaixo do que o corpo gastou no dia (basal + passos, escadas e treino). Pra saber o gasto, o app precisa do seu corpo — fica só na sua conta.'),
+        h('span', { class: 'ajuda' }, 'A ofensiva da Dieta acende pelo déficit: comer abaixo do que o corpo gastou no dia (basal × 1,3 pela semana de treinos + passos e escadas). Pra saber o gasto, o app precisa do seu corpo — fica só na sua conta.'),
         h('div', { class: 'linha' }, campo('deficit', 'Déficit por dia (kcal)', 'ex.: 500'), campo('kcal', 'Calorias pra comer', 'ex.: 2000')),
         h('div', { class: 'linha' }, campo('p', 'Proteína (g)', 'ex.: 150'), campo('c', 'Carbo (g)', 'ex.: 200'), campo('g', 'Gordura (g)', 'ex.: 60')),
         h('div', { class: 'segmentos' }, [['m', 'Masculino'], ['f', 'Feminino']].map(([v, rot]) =>

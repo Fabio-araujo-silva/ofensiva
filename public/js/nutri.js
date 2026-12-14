@@ -1,14 +1,13 @@
 // Dieta do dia: o que entrou (comida e macros), o que o corpo gastou e o saldo.
-// As contas de gasto seguem as do Shape (o app da dieta): basal pela fórmula de
-// Mifflin-St Jeor, um tanto do dia a dia, a digestão de cada macro e o exercício.
+// Gasto = fator de atividade (1,3: a semana de treinos) × basal de Harris-Benedict + o cardio
+// do dia (passos e escadas). Treino individual não soma: já está no fator.
 // Tudo puro (sem DOM): também roda no servidor da versão online.
 //
 // Onde fica no estado:
-//   e.nutricao.corpo  = { sexo, pesoKg, alturaCm }   (a idade sai do perfil.nascimento)
+//   e.nutricao.corpo  = { sexo, pesoKg, alturaCm, fator }   (a idade sai do perfil.nascimento; fator padrão 1,3)
 //   e.nutricao.metas  = { kcal, p, c, g, aguaMl, creatinaG, deficit }   (deficit = kcal/dia abaixo do gasto: a meta da Dieta)
 //   e.nutricao.dias[dia] = { itens: [{ id, nome, kcal, p, c, g, refeicao, em }], shape: { kcal, p, c, g, gasto, meta, em } }
 import { somaDias } from './util.js';
-import { treinoDoDia } from './treino.js';
 
 /** 1 kg de gordura corporal ≈ 7.700 kcal. */
 export const KCAL_POR_KG = 7700;
@@ -61,26 +60,26 @@ export function idadeEm(nascimento, dia) {
 /** O corpo tem o bastante pra fórmula? (peso, altura, sexo e idade) */
 export const corpoCompleto = (corpo, idade) => corpo?.pesoKg > 0 && corpo?.alturaCm > 0 && (corpo.sexo === 'm' || corpo.sexo === 'f') && idade > 0;
 
-/** Basal em 24 h — Mifflin-St Jeor (1990). */
-export const basal = ({ sexo, pesoKg, alturaCm }, idade) => Math.round(10 * pesoKg + 6.25 * alturaCm - 5 * idade + (sexo === 'f' ? -161 : 5));
+/** Basal em 24 h — Harris-Benedict (1918): 66,47 + 13,75·peso + 5·altura − 6,8·idade (mulheres: 655,1 + 9,563·peso + 1,85·altura − 4,676·idade). */
+export const basal = ({ sexo, pesoKg, alturaCm }, idade) => Math.round(sexo === 'f'
+  ? 655.1 + 9.563 * pesoKg + 1.85 * alturaCm - 4.676 * idade
+  : 66.47 + 13.75 * pesoKg + 5 * alturaCm - 6.8 * idade);
 
-/** Fração de cada macro que vira calor na digestão (proteína custa caro pra digerir). */
-export const EFEITO_TERMICO = { p: 0.25, c: 0.08, g: 0.03 };
-
-/** kcal gastas digerindo o que entrou. O que veio só em kcal (sem macros) entra pela média de 10%. */
-export function digestao({ kcal = 0, p = 0, c = 0, g = 0 } = {}) {
-  const dosMacros = p * 4 * EFEITO_TERMICO.p + c * 4 * EFEITO_TERMICO.c + g * 9 * EFEITO_TERMICO.g;
-  return Math.round(dosMacros + Math.max(0, kcal - (p * 4 + c * 4 + g * 9)) * 0.1);
-}
+/**
+ * O multiplicador de atividade: o corpo gasta mais todo dia (até parado) por treinar a semana toda.
+ * 1,3 por padrão (ajustável no corpo). Por isso um treino NÃO soma gasto no dia em que acontece.
+ */
+export const FATOR_PADRAO = 1.3;
+export const fatorDeAtividade = (corpo) => {
+  const f = Number(corpo?.fator);
+  return f >= 1 && f <= 2.5 ? f : FATOR_PADRAO;
+};
 
 /** kcal líquidas por passo: ~0,5 kcal por kg por km, com o passo de ~41,5% da altura. */
 export const kcalPorPasso = ({ pesoKg, alturaCm, sexo }) => (0.5 * pesoKg * (alturaCm / 100) * (sexo === 'f' ? 0.413 : 0.415)) / 1000;
 
 /** kcal por andar subido (~3 m), com 25% de eficiência muscular. */
 export const kcalPorAndar = ({ pesoKg }) => (pesoKg * 9.81 * 3) / 4184 / 0.25;
-
-/** Musculação: ~2,5 kcal por kg por hora além do repouso (MET ~3,5). */
-export const kcalDeMusculacao = ({ pesoKg }, minutos) => Math.round(2.5 * pesoKg * (minutos / 60));
 
 const sem = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const vivos = (e) => (e.habitos || []).filter((h) => h && !h.arquivado);
@@ -163,46 +162,33 @@ function kcalMovimento(e, dia, par, formula) {
 }
 
 /**
- * Quanto o corpo gastou no dia, em parcelas: { basal, diaADia, digestao, passos, andares, treino, total, origem }.
- * O Shape já manda o gasto pronto (origem 'shape'). Sem ele, a conta é feita aqui e
- * precisa do corpo (peso, altura, sexo) e da data de nascimento; sem isso → null.
+ * Quanto o corpo gastou no dia: { base, basal, fator, passos, andares, total, origem, fracao }.
+ *   base  = fator × basal (Harris-Benedict): o gasto de todo dia, que já conta a semana de treinos;
+ *   + o cardio do dia: passos e escadas (pela calibragem do hábito de cardio ou pela fórmula).
+ * Treino individual não soma (já está no fator). Hoje vale o de até agora: a base acumula com as horas.
+ * Precisa do corpo (peso, altura, sexo) e da data de nascimento; sem eles, usa o gasto que o Shape
+ * mandou (se mandou) e, sem nada, → null.
  */
 export function gastoDoDia(e, dia, { diaInteiro = false } = {}) {
-  // hoje conta o gasto de até agora (o basal acumula com as horas); diaInteiro = a projeção das 24 h
-  const f = diaInteiro ? 1 : fracaoDoDia(dia);
-  const shape = e.nutricao?.dias?.[dia]?.shape;
-  if (Number(shape?.gasto) > 0) return { total: Math.round(shape.gasto * f), origem: 'shape', fracao: f };
+  const f = diaInteiro ? 1 : fracaoDoDia(dia); // diaInteiro = a projeção das 24 h
   const corpo = e.nutricao?.corpo;
   const idade = idadeEm(e.perfil?.nascimento, dia);
-  if (!corpo || !corpoCompleto(corpo, idade)) return null;
+  if (!corpo || !corpoCompleto(corpo, idade)) {
+    const shape = e.nutricao?.dias?.[dia]?.shape;
+    return Number(shape?.gasto) > 0 ? { total: Math.round(shape.gasto * f), origem: 'shape', fracao: f } : null;
+  }
   const hs = habitosDaDieta(e);
+  const fator = fatorDeAtividade(corpo);
   const b = Math.round(basal(corpo, idade) * f);
-  const diaADia = Math.round(b * 0.1);
-  const dig = digestao(consumoDoDia(e, dia));
+  const base = Math.round(basal(corpo, idade) * fator * f);
   const passos = kcalMovimento(e, dia, hs.passos, kcalPorPasso(corpo));
   const andares = kcalMovimento(e, dia, hs.andares, kcalPorAndar(corpo));
-  const td = e.treino?.dias?.[dia];
-  const feito = hs.treino && e.dias?.[dia]?.[hs.treino.id]?.feito;
-  const minTreino = minutosDeTreino(e, dia);
-  const treino = Number(td?.kcal) > 0 ? Math.round(td.kcal) : feito || td?.concluido ? kcalDeMusculacao(corpo, minTreino) : 0;
   return {
-    basal: b, diaADia, digestao: dig, passos: passos.kcal, qtdPassos: passos.qtd, andares: andares.kcal, qtdAndares: andares.qtd, treino, minTreino,
-    total: b + diaADia + dig + passos.kcal + andares.kcal + treino,
+    basal: b, atividade: base - b, base, fator,
+    passos: passos.kcal, qtdPassos: passos.qtd, andares: andares.kcal, qtdAndares: andares.qtd,
+    total: base + passos.kcal + andares.kcal,
     origem: 'conta', fracao: f,
   };
-}
-
-/**
- * Quanto durou o treino do dia (pro gasto): os minutos lançados ao concluir, senão o treino do Hevy
- * daquele dia, senão a duração estimada da rotina do dia (a do link do Hevy) e, sem nada disso, 60.
- */
-export function minutosDeTreino(e, dia) {
-  const td = e.treino?.dias?.[dia];
-  if (Number(td?.minutos) > 0) return Number(td.minutos);
-  const doHevy = (e.treino?.historico ?? []).find((x) => x.dia === dia && Number(x.duracaoMin) > 0);
-  if (doHevy) return Number(doHevy.duracaoMin);
-  const { rotina } = treinoDoDia(e, dia);
-  return Number(rotina?.duracaoMin) > 0 ? Number(rotina.duracaoMin) : 60;
 }
 
 /**

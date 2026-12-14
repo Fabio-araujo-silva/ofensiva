@@ -7,6 +7,7 @@ import { h, svg, ICONES, uid, somaDias, dataMedia, fmt, pct, numeroLivre, manter
 import { S, mudar, abrirModal, avisar } from './store.js';
 import {
   METAS_PADRAO, consumoDoDia, gastoDoDia, saldoDoDia, saldoAcumulado, aguaDoDia, creatinaDoDia, habitosDaDieta, idadeEm, corpoCompleto, KCAL_POR_KG,
+  FATOR_PADRAO, fatorDeAtividade,
 } from './nutri.js';
 
 const kcal = (n) => `${fmt(Math.round(n), 0)} kcal`;
@@ -142,12 +143,10 @@ function cartaoSaldo(e, s) {
 }
 
 const PARCELAS = [
-  { id: 'basal', nome: 'Basal', ajuda: 'o corpo parado, 24 h', cor: '#8ec5f5' },
-  { id: 'diaADia', nome: 'Dia a dia', ajuda: 'ficar em pé, se mexer', cor: '#b3b3ec' },
-  { id: 'digestao', nome: 'Digestão', ajuda: 'proteína custa mais', cor: '#f6c98b' },
+  { id: 'basal', nome: 'Basal', ajuda: 'o corpo parado (Harris-Benedict)', cor: '#8ec5f5' },
+  { id: 'atividade', nome: 'Semana de treinos', ajuda: '', cor: '#ff8a65' },
   { id: 'passos', nome: 'Passos', ajuda: '', cor: '#86d0c5' },
   { id: 'andares', nome: 'Escadas', ajuda: '', cor: '#a6dd8f' },
-  { id: 'treino', nome: 'Treino', ajuda: 'musculação', cor: '#ff8a65' },
 ];
 
 /** De onde veio o gasto: uma barra empilhada com as parcelas e a lista delas. */
@@ -157,17 +156,22 @@ function cartaoGasto(gasto) {
     return h('div', { class: 'card dt-gasto' },
       h('h3', null, 'Gasto do dia'),
       h('div', { class: 'dt-gasto-total' }, kcal(gasto.total)),
-      h('p', { class: 'ajuda' }, 'Calculado no Shape (basal, digestão, passos, escadas e treino). Abra o Shape pra ver as parcelas.'));
+      h('p', { class: 'ajuda' }, 'Veio do Shape. Preencha o corpo aqui pra usar a conta da Ofensiva (basal × fator + passos e escadas).'),
+      h('button', { class: 'btn-secundario', onClick: abrirCorpo }, 'Preencher meu corpo'));
   }
+  const ajuda = (p) => (p.id === 'passos' ? `${fmt(gasto.qtdPassos, 0)} passos` : p.id === 'andares' ? `${fmt(gasto.qtdAndares, 0)} andares`
+    : p.id === 'atividade' ? `basal × ${fmt(gasto.fator, 2)}: treinar a semana toda faz gastar mais todo dia` : p.ajuda);
   const partes = PARCELAS.filter((p) => gasto[p.id] > 0);
   return h('div', { class: 'card dt-gasto' },
-    h('div', { class: 'dt-gasto-cab' }, h('h3', null, 'Gasto do dia'), h('div', { class: 'dt-gasto-total' }, kcal(gasto.total))),
+    h('div', { class: 'dt-gasto-cab' }, h('h3', null, gasto.fracao < 1 ? 'Gasto até agora' : 'Gasto do dia'), h('div', { class: 'dt-gasto-total' }, kcal(gasto.total))),
     h('div', { class: 'dt-pilha', role: 'img', 'aria-label': partes.map((p) => `${p.nome} ${gasto[p.id]} kcal`).join(', ') },
       partes.map((p) => h('i', { style: { '--c': p.cor, flexGrow: String(gasto[p.id]) }, title: `${p.nome}: ${kcal(gasto[p.id])}` }))),
     h('ul', { class: 'dt-parcelas' }, partes.map((p) => h('li', { style: { '--c': p.cor } },
       h('i'),
-      h('span', null, p.nome, h('small', null, p.id === 'passos' ? `${fmt(gasto.qtdPassos, 0)} passos` : p.id === 'andares' ? `${fmt(gasto.qtdAndares, 0)} andares` : p.ajuda)),
-      h('b', null, fmt(gasto[p.id], 0))))));
+      h('span', null, p.nome, h('small', null, ajuda(p))),
+      h('b', null, fmt(gasto[p.id], 0))))),
+    gasto.fracao < 1 ? h('p', { class: 'ajuda' }, `Até agora: basal e semana de treinos contam ${pct(gasto.fracao)} do dia (o resto vem com as horas). O treino de hoje não soma à parte: já está no fator.`)
+      : h('p', { class: 'ajuda' }, 'O treino do dia não soma à parte: já está no fator da semana.'));
 }
 
 const MACROS_NUT = [
@@ -320,17 +324,19 @@ function cartaoSemana(e) {
 export function abrirCorpo() {
   const e = S.estado;
   const c = e.nutricao.corpo ?? {};
-  const w = { sexo: c.sexo ?? '', peso: c.pesoKg ? fmt(c.pesoKg) : '', altura: c.alturaCm ? String(c.alturaCm) : '', nasc: e.perfil.nascimento || '' };
+  const w = { sexo: c.sexo ?? '', peso: c.pesoKg ? fmt(c.pesoKg) : '', altura: c.alturaCm ? String(c.alturaCm) : '', nasc: e.perfil.nascimento || '', fator: fmt(fatorDeAtividade(c), 2) };
   const area = h('div', { class: 'dt-modal' });
   const desenhar = () => area.replaceChildren(
-    h('p', { class: 'ajuda' }, 'Fica só na sua conta. Serve pra estimar o gasto do dia (Mifflin-St Jeor + passos, escadas e treino), como no Shape.'),
+    h('p', { class: 'ajuda' }, 'Fica só na sua conta. O gasto do dia = fator × basal (Harris-Benedict) + passos e escadas. O fator conta a semana de treinos: quem treina gasta mais todo dia, até parado — por isso o treino do dia não soma à parte.'),
     h('div', { class: 'campo' }, h('span', { class: 'rot' }, 'Sexo (pra fórmula do basal)'),
       h('div', { class: 'segmentos' }, [['m', 'Masculino'], ['f', 'Feminino']].map(([v, rot]) =>
         h('button', { class: w.sexo === v ? 'on' : '', onClick: () => { w.sexo = v; desenhar(); } }, rot)))),
     h('div', { class: 'linha' },
       h('div', { class: 'campo cresce' }, h('label', null, 'Peso (kg)'), h('input', { type: 'text', inputmode: 'decimal', value: w.peso, placeholder: 'ex.: 80', onInput: (ev) => (w.peso = ev.target.value) })),
       h('div', { class: 'campo cresce' }, h('label', null, 'Altura (cm)'), h('input', { type: 'text', inputmode: 'numeric', value: w.altura, placeholder: 'ex.: 175', onInput: (ev) => (w.altura = ev.target.value) }))),
-    h('div', { class: 'campo' }, h('label', null, 'Data de nascimento'), h('input', { type: 'date', class: 'entrada', value: w.nasc, max: S.hoje, min: '1900-01-01', onChange: (ev) => (w.nasc = ev.target.value) })));
+    h('div', { class: 'campo' }, h('label', null, 'Data de nascimento'), h('input', { type: 'date', class: 'entrada', value: w.nasc, max: S.hoje, min: '1900-01-01', onChange: (ev) => (w.nasc = ev.target.value) })),
+    h('div', { class: 'campo' }, h('label', null, `Fator de atividade (padrão ${fmt(FATOR_PADRAO, 1)}: treina a semana toda)`),
+      h('input', { type: 'text', inputmode: 'decimal', value: w.fator, placeholder: fmt(FATOR_PADRAO, 1), onInput: (ev) => (w.fator = ev.target.value) })));
   desenhar();
   const salvar = () => {
     const peso = numeroLivre(w.peso), altura = numeroLivre(w.altura);
@@ -338,8 +344,10 @@ export function abrirCorpo() {
     if (!(peso >= 25 && peso <= 350)) return avisar('Peso entre 25 e 350 kg');
     if (!(altura >= 100 && altura <= 250)) return avisar('Altura entre 100 e 250 cm');
     if (!w.nasc || !(idadeEm(w.nasc, S.hoje) >= 10)) return avisar('Coloque a data de nascimento');
+    const fator = w.fator.trim() ? numeroLivre(w.fator) : FATOR_PADRAO;
+    if (!(fator >= 1 && fator <= 2.5)) return avisar('Fator de atividade entre 1 e 2,5');
     mudar((st) => {
-      st.nutricao.corpo = { ...st.nutricao.corpo, sexo: w.sexo, pesoKg: Math.round(peso * 10) / 10, alturaCm: Math.round(altura) };
+      st.nutricao.corpo = { ...st.nutricao.corpo, sexo: w.sexo, pesoKg: Math.round(peso * 10) / 10, alturaCm: Math.round(altura), fator: Math.round(fator * 100) / 100 };
       st.perfil.nascimento = w.nasc;
     });
     modal.fechar();
@@ -370,7 +378,7 @@ export function abrirMetas() {
   const peso = e.nutricao.corpo?.pesoKg;
   const gastoHoje = gastoDoDia(e, S.hoje, { diaInteiro: true });
   const desenhar = () => area.replaceChildren(
-    h('p', { class: 'ajuda' }, 'A ofensiva da Dieta acende pelo déficit: quanto você comeu abaixo do que o corpo gastou (basal + dia a dia + digestão + passos, escadas e treino). Bater a meta do dia (a mesma dos outros hábitos) dessa conta já vale.'),
+    h('p', { class: 'ajuda' }, 'A ofensiva da Dieta acende pelo déficit: quanto você comeu abaixo do que o corpo gastou (fator × basal + passos e escadas). Bater a meta do dia (a mesma dos outros hábitos) dessa conta já vale.'),
     h('div', { class: 'dt-metas-grade' }, CAMPOS_META.map((c) => h('div', { class: 'campo' },
       h('label', null, `${c.rot} (${c.un})`),
       h('input', { type: 'text', inputmode: 'decimal', value: w[c.id], onInput: (ev) => (w[c.id] = ev.target.value) })))),

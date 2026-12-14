@@ -7,7 +7,7 @@ import { TIPOS, PALETA, instanciar, descricaoMeta, normalizar } from './habitos.
 import { SUGESTOES, modeloVazio } from './sugestoes.js';
 import { MACROS, macroSugerido, macroDe } from './macros.js';
 import { abrirCorpo, abrirMetas } from './dieta.js';
-import { METAS_PADRAO, metaDeDeficit } from './nutri.js';
+import { METAS_PADRAO, metaDeDeficit, fatorDeAtividade } from './nutri.js';
 
 const EMOJIS = ['💧', '👟', '📚', '🏋️', '📖', '😴', '🧘', '🗣️', '💻', '🥗', '✍️', '🤸', '🏮', '🎸', '🧠', '🏃', '🚴', '🍎', '☀️', '🧹', '💊', '📵', '🎨', '⭐'];
 
@@ -246,11 +246,11 @@ export function abrirNovoHabito() {
 function blocoDieta(e, fecharAjustes) {
   const c = e.nutricao?.corpo ?? {};
   const m = { ...METAS_PADRAO, ...(e.nutricao?.metas ?? {}) };
-  const corpoTxt = c.pesoKg ? `${fmt(c.pesoKg)} kg · ${c.alturaCm} cm · ${c.sexo === 'f' ? 'feminino' : 'masculino'}` : 'não preenchido (sem ele não dá pra saber o gasto nem o déficit)';
+  const corpoTxt = c.pesoKg ? `${fmt(c.pesoKg)} kg · ${c.alturaCm} cm · ${c.sexo === 'f' ? 'feminino' : 'masculino'} · fator ${fmt(fatorDeAtividade(c), 2)}` : 'não preenchido (sem ele não dá pra saber o gasto nem o déficit)';
   return h('div', { class: 'bloco' },
     h('h4', null, 'Dieta'),
     h('p', { class: 'ajuda' }, `Meta de déficit: −${fmt(metaDeDeficit(e), 0)} kcal/dia · comer ≈ ${fmt(m.kcal, 0)} kcal · proteína ${fmt(m.p, 0)} g, carbo ${fmt(m.c, 0)} g, gordura ${fmt(m.g, 0)} g.`),
-    h('p', { class: 'ajuda' }, `Corpo: ${corpoTxt}. A ofensiva da Dieta acende pelo déficit do dia (o gasto conta passos, escadas e o treino feito).`),
+    h('p', { class: 'ajuda' }, `Corpo: ${corpoTxt}. A ofensiva da Dieta acende pelo déficit do dia (gasto = basal × fator da semana de treinos + passos e escadas).`),
     h('div', { class: 'linha' },
       h('button', { class: 'btn-secundario', onClick: () => { fecharAjustes(); abrirMetas(); } }, 'Metas (déficit, calorias, macros)'),
       h('button', { class: 'btn-secundario', onClick: () => { fecharAjustes(); abrirCorpo(); } }, 'Corpo')));

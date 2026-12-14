@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizar, prog, limparCache } from '../public/js/habitos.js';
 import {
-  normalizarNutricao, idadeEm, basal, digestao, consumoDoDia, gastoDoDia, saldoDoDia, saldoAcumulado, aguaDoDia, creatinaDoDia, habitosDaDieta,
-  definirRelogio, fracaoDoDia, minutosDeTreino, habitosComAba,
+  normalizarNutricao, idadeEm, basal, consumoDoDia, gastoDoDia, saldoDoDia, saldoAcumulado, aguaDoDia, creatinaDoDia, habitosDaDieta,
+  definirRelogio, fracaoDoDia, habitosComAba, fatorDeAtividade,
 } from '../public/js/nutri.js';
 
 const DIA = '2026-12-14';
@@ -47,12 +47,13 @@ test('idade e basal', () => {
   assert.equal(idadeEm('2000-06-01', '2026-05-31'), 25);
   assert.equal(idadeEm('2000-06-01', '2026-06-01'), 26);
   assert.equal(idadeEm('', DIA), null);
-  assert.equal(basal({ sexo: 'm', pesoKg: 100, alturaCm: 180 }, 26), 1000 + 1125 - 130 + 5);
-});
-
-test('digestão cobra mais da proteína', () => {
-  assert.equal(digestao({ kcal: 400, p: 100 }), 100);
-  assert.equal(digestao({ kcal: 1000 }), 100);
+  // Harris-Benedict: 66,47 + 13,75·peso + 5·altura − 6,8·idade
+  assert.equal(basal({ sexo: 'm', pesoKg: 100, alturaCm: 180 }, 26), Math.round(66.47 + 1375 + 900 - 176.8));
+  assert.equal(basal({ sexo: 'f', pesoKg: 60, alturaCm: 165 }, 30), Math.round(655.1 + 9.563 * 60 + 1.85 * 165 - 4.676 * 30));
+  // o fator de atividade: 1,3 por padrão (a semana de treinos), ajustável no corpo
+  assert.equal(fatorDeAtividade({}), 1.3);
+  assert.equal(fatorDeAtividade({ fator: 1.5 }), 1.5);
+  assert.equal(fatorDeAtividade({ fator: 9 }), 1.3);
 });
 
 test('consumo soma os lançamentos e o maior entre eles e o hábito', () => {
@@ -66,12 +67,15 @@ test('consumo soma os lançamentos e o maior entre eles e o hábito', () => {
   assert.equal(consumoDoDia(e, DIA).origem, 'shape');
 });
 
-test('gasto usa a calibragem do cardio e marca o treino', () => {
-  const g = gastoDoDia(estado(), DIA);
+test('gasto = 1,3 × basal + o cardio (passos e escadas pela calibragem); o treino do dia não soma', () => {
+  const e = estado();
+  const g = gastoDoDia(e, DIA);
   assert.equal(g.passos, 500);
   assert.equal(g.andares, 30);
-  assert.equal(g.treino, 250);
-  assert.equal(g.total, g.basal + g.diaADia + g.digestao + 500 + 30 + 250);
+  assert.equal(g.base, Math.round(basal(e.nutricao.corpo, 26) * 1.3));
+  assert.equal(g.total, g.base + 500 + 30);
+  e.dias[DIA].hg = { feito: false };
+  assert.equal(gastoDoDia(e, DIA).total, g.total); // com ou sem academia no dia, o mesmo gasto
 });
 
 test('saldo negativo é déficit; sem corpo não inventa gasto', () => {
@@ -107,25 +111,11 @@ test('hoje o gasto é o de até agora: o basal acumula com as horas', () => {
     assert.equal(fracaoDoDia('2026-12-15'), 0);
     const meio = gastoDoDia(estado(), DIA);
     const inteiro = gastoDoDia(estado(), DIA, { diaInteiro: true });
-    assert.equal(meio.basal, Math.round(inteiro.basal * 0.5));
+    assert.ok(Math.abs(meio.base - inteiro.base * 0.5) <= 1); // metade (com o arredondamento)
     assert.equal(meio.passos, inteiro.passos); // o que já andou conta inteiro
-    assert.equal(meio.treino, inteiro.treino);
   } finally {
     definirRelogio(() => ({ dia: '2026-12-15', min: 600 }));
   }
-});
-
-test('o treino entra no gasto pela duração: minutos lançados > Hevy do dia > rotina do dia > 60', () => {
-  const e = estado();
-  assert.equal(minutosDeTreino(e, DIA), 60);
-  e.treino.rotinas = [{ id: 'r1', titulo: 'Push 1', exercicios: [], duracaoMin: 85 }];
-  e.treino.dias[DIA] = { rotinaId: 'r1' };
-  assert.equal(minutosDeTreino(e, DIA), 85);
-  e.treino.historico = [{ id: 'w', titulo: 'Push 1', dia: DIA, duracaoMin: 70, exercicios: [] }];
-  assert.equal(minutosDeTreino(e, DIA), 70);
-  e.treino.dias[DIA].minutos = 95;
-  assert.equal(minutosDeTreino(e, DIA), 95);
-  assert.equal(gastoDoDia(e, DIA).treino, Math.round(2.5 * 100 * (95 / 60)));
 });
 
 test('a Dieta acende pelo déficit: feito ÷ meta (e sem corpo volta pro limite de kcal)', () => {
