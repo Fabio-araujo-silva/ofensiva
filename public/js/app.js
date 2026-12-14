@@ -22,6 +22,8 @@ import { confete, som, celebrarOfensiva } from './efeitos.js';
 import { abrirOnboarding } from './onboarding.js';
 import { abrirAjustes, abrirNovoHabito } from './ajustes.js';
 import { iniciarMovimento, aposDesenhar } from './movimento.js';
+import { renderTrio } from './trio.js';
+import { macroDe, macroPorId } from './macros.js';
 
 // quadradinhos do mapa de calor: a cor do hábito fica mais opaca quanto mais do dia foi feito
 const tomCelula = (cor, p) => comAlfa(cor, 0.16 + 0.84 * Math.min(1, p));
@@ -133,74 +135,14 @@ const faltaPct = (media, lim) => `${Math.max(1, Math.ceil((lim - media) * 100 - 
 const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 function renderOfensiva() {
-  const e = S.estado, hoje = S.hoje, lim = limiar();
-  const raiz = $('#ofensiva');
-  const n = ofensivaGeral(e, hoje, lim);
-  const rec = recordeGeral(e, hoje, lim);
-  const nd = notaDia(e, hoje);
-  const garantida = okGeral(nd, lim);
-  // Voltando no tempo, a barra, o status e o "% feito" passam a falar do dia aberto:
-  // é nele que a pessoa está mexendo, então é o progresso dele que tem de andar na tela.
-  const dia = S.dia, passado = dia !== hoje;
-  const ndDia = passado ? notaDia(e, dia) : nd;
-  const contaDia = okGeral(ndDia, lim);
-  const nomeDia = nomeRelativo(dia) || dataMedia(dia);
-  raiz.className = `card ofensiva ${garantida || n ? '' : 'fria'} ${passado ? 'passado' : ''}`;
-
-  const ini = inicioGeral(e);
-  const seg = inicioSemana(dia);
-  const semana = LETRAS_SEMANA.map((letra, i) => {
-    const d = somaDias(seg, i);
-    const nota = d <= hoje ? notaDia(e, d) : null;
-    let cls = 'perdeu';
-    let conteudo = null;
-    if (d > hoje) cls = 'futuro';
-    else if (okGeral(nota, lim)) { cls = 'ok'; conteudo = fogo(true); }
-    else if (d === hoje) { cls = 'pendente'; conteudo = fogo(false); }
-    else if (!ini || d < ini) cls = 'futuro';
-    // dia que ainda não bateu a meta: o aro mostra quanto do caminho já foi (cada registro mexe nele)
-    const parte = nota && cls !== 'ok' && nota.reg ? Math.min(1, nota.media / lim) : 0;
-    const abre = d <= hoje; // dá pra abrir o dia e corrigir o registro
-    const resumo = nota?.reg ? ` · ${pct(nota.media)} do dia${cls === 'ok' ? ' 🔥' : ` (meta ${pct(lim)})`}` : '';
-    return h(abre ? 'button' : 'div', {
-      class: `semana-dia ${d === hoje ? 'hoje' : ''} ${d === dia && passado ? 'sel' : ''}`,
-      title: abre && d !== hoje ? `${dataLonga(d)}${resumo} — abrir e corrigir esse dia` : `${dataLonga(d)}${resumo}`,
-      onClick: abre ? () => irPara(d, { rolar: true }) : null,
-    }, h('span', null, letra), h('div', { class: `semana-bola ${cls} ${parte ? 'parcial' : ''}`, style: parte ? { '--p': parte.toFixed(3) } : null }, conteudo));
-  });
-
-  let status;
-  if (!ativos(e).length) status = 'Crie seus hábitos para acender a primeira chama.';
-  else if (passado) {
-    if (contaDia) status = [h('b', null, maiuscula(nomeDia)), ` conta pra ofensiva: ${pct(ndDia.media)} do dia feito 🔥`];
-    else {
-      const se = ofensivaGeralSe(e, hoje, lim, dia);
-      status = [h('b', null, maiuscula(nomeDia)), ` está em ${pct(ndDia.media)}: faltam ${faltaPct(ndDia.media, lim)} pra esse dia acender`,
-        se > n ? ` e a chama ir de ${n} pra ${se} ${se === 1 ? 'dia' : 'dias'}.` : '.'];
-    }
-  } else if (garantida) status = nd.perfeito ? 'Dia perfeito! Todos os hábitos fechados 🔥' : 'Ofensiva de hoje garantida! 🔥';
-  else if (n) status = `Faltam ${faltaPct(nd.media, lim)} do dia pra manter a chama de ${n} ${n === 1 ? 'dia' : 'dias'}.`;
-  else status = `Chegue a ${pct(lim)} do dia para acender a chama.`;
-
-  raiz.replaceChildren(
-    h('div', { class: 'of-topo' },
-      h('div', { class: 'of-chama' }, fogo(garantida || n > 0, 'vivo')),
-      h('div', null, h('div', { class: 'of-num' }, String(n)), h('div', { class: 'of-rotulo' }, n === 1 ? 'dia de ofensiva' : 'dias de ofensiva'))),
-    h('p', { class: 'of-status' }, status),
-    h('div', { class: `of-barra ${contaDia ? 'bateu' : ''}`, title: `${maiuscula(nomeDia)}: ${pct(ndDia.media)} · meta da ofensiva: ${pct(lim)}` },
-      h('div', { class: 'of-barra-enc', style: { width: pct(Math.min(1, ndDia.media)) } }),
-      h('div', { class: 'of-barra-marca', 'data-rot': `meta ${pct(lim)}`, style: { left: pct(lim) } })),
-    h('div', { class: 'semana' }, semana),
-    h('div', { class: 'of-stats' },
-      h('div', { class: 'stat' }, h('b', null, String(rec)), h('span', null, 'recorde')),
-      h('div', { class: 'stat' }, h('b', null, String(diasPerfeitos(e, hoje))), h('span', null, 'dias perfeitos')),
-      h('div', { class: `stat ${passado ? 'do-dia-aberto' : ''}` }, h('b', null, pct(ndDia.media)),
-        h('span', null, !passado ? 'do dia feito' : nomeRelativo(dia) ? `de ${nomeRelativo(dia)} feito` : `feito em ${dataCurta(dia)}`))),
-    ativos(e).length ? h('div', { class: 'chips-ofensiva' }, ativos(e).map((x) => {
-      const k = ofensivaHabito(e, x, hoje);
-      return h('span', { class: `chip-of ${k ? '' : 'zero'}`, title: `${x.nome}: ${k} ${k === 1 ? 'dia' : 'dias'} seguidos` }, x.emoji, ' ', fogo(k > 0), String(k));
-    })) : null
-  );
+  const e = S.estado, hoje = S.hoje, dia = S.dia;
+  const chips = ativos(e).length ? h('div', { class: 'chips-ofensiva' }, ativos(e).map((x) => {
+    const k = ofensivaHabito(e, x, hoje);
+    const m = macroPorId(macroDe(x));
+    return h('span', { class: `chip-of ${k ? '' : 'zero'}`, style: m ? { '--c': m.cor } : null, title: `${x.nome}: ${k} ${k === 1 ? 'dia' : 'dias'} seguidos${m ? ` · macro ${m.nome}` : ' · fora dos macros'}` }, x.emoji, ' ', fogo(k > 0), String(k));
+  })) : null;
+  const nomeDia = maiuscula(nomeRelativo(dia) || dataMedia(dia));
+  renderTrio($('#ofensiva'), { e, dia, hoje, limiar: limiar(), nomeDia, irPara: (d) => irPara(d, { rolar: true }), rodape: chips });
 }
 
 // =====================================================================
