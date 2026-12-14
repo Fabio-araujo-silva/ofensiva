@@ -133,3 +133,25 @@ export function gastoDoDia(e, dia) {
     origem: 'conta',
   };
 }
+
+/**
+ * O saldo do dia: comeu − gastou. Negativo = déficit (emagrece), positivo = superávit.
+ * → { consumo, gasto, saldo, tipo, meta, resta } (saldo/tipo = null sem gasto conhecido)
+ * `resta` segue a ideia do Shape: meta − comida = o que ainda cabe hoje.
+ */
+export function saldoDoDia(e, dia) {
+  const consumo = consumoDoDia(e, dia);
+  const gasto = gastoDoDia(e, dia);
+  const meta = Number(e.nutricao?.dias?.[dia]?.shape?.meta) || Number(e.nutricao?.metas?.kcal) || METAS_PADRAO.kcal;
+  const saldo = gasto ? consumo.kcal - gasto.total : null;
+  const tipo = saldo == null ? null : Math.abs(saldo) < 50 ? 'equilibrio' : saldo < 0 ? 'deficit' : 'superavit';
+  return { consumo, gasto, saldo, tipo, meta, resta: meta - consumo.kcal };
+}
+
+/** Os saldos de uma sequência de dias e quanto isso dá em gordura (7.700 kcal por kg). */
+export function saldoAcumulado(e, dias) {
+  const lista = dias.map((d) => ({ dia: d, ...saldoDoDia(e, d) }));
+  const comConta = lista.filter((x) => x.saldo != null && x.consumo.kcal > 0);
+  const soma = comConta.reduce((s, x) => s + x.saldo, 0);
+  return { lista, soma, kg: Math.round((soma / KCAL_POR_KG) * 100) / 100, diasComConta: comConta.length };
+}
