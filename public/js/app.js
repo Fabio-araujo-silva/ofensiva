@@ -23,6 +23,7 @@ import { abrirOnboarding } from './onboarding.js';
 import { abrirAjustes, abrirNovoHabito } from './ajustes.js';
 import { iniciarMovimento, aposDesenhar } from './movimento.js';
 import { renderTrio } from './trio.js';
+import { iniciarNavMais } from './nav-mais.js';
 import { macroDe, macroPorId, MACROS, painelMacros } from './macros.js';
 
 // quadradinhos do mapa de calor: a cor do hábito fica mais opaca quanto mais do dia foi feito
@@ -1067,6 +1068,7 @@ async function iniciar() {
   // abriu já com #agenda, #materias…: o conteúdo só existe agora, então rola até ele
   if (location.hash.length > 1) requestAnimationFrame(() => document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ behavior: 'instant' }));
   iniciarMovimento();
+  iniciarNavMais();
   if (!S.estado.onboardingFeito) abrirOnboarding();
   else setTimeout(() => reagir('abriu'), 2500);
 
