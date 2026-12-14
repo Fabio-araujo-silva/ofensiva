@@ -144,3 +144,26 @@ export async function aceitarConvite(c, codigo, usuarioId) {
   await c.query(`INSERT INTO grupo_eventos (grupo_id, usuario_id, tipo) VALUES ($1, $2, 'entrou')`, [g.id, usuarioId]);
   return { grupo: g, novo: true };
 }
+
+/** Só o dono mexe no nome, no link e em quem está no grupo. */
+function soDono(g, usuarioId) {
+  if (g.dono_id !== usuarioId) throw new ErroDisputa(403, 'Só quem criou o grupo pode fazer isso.');
+}
+
+export async function renomearGrupo(c, grupoId, usuarioId, nome) {
+  const g = await grupoDaPessoa(c, grupoId, usuarioId);
+  soDono(g, usuarioId);
+  const n = nomeDeGrupo(nome);
+  if (!n) throw new ErroDisputa(400, 'Dê um nome pro grupo.');
+  await c.query('UPDATE grupos SET nome = $2 WHERE id = $1', [g.id, n]);
+  await c.query(`INSERT INTO grupo_eventos (grupo_id, usuario_id, tipo, dados) VALUES ($1, $2, 'renomeou', $3)`, [g.id, usuarioId, { nome: n }]);
+}
+
+/** Link novo: o antigo para de valer (pra quando ele vazou). */
+export async function novoLink(c, grupoId, usuarioId) {
+  const g = await grupoDaPessoa(c, grupoId, usuarioId);
+  soDono(g, usuarioId);
+  const codigo = novoCodigo();
+  await c.query('UPDATE grupos SET codigo = $2 WHERE id = $1', [g.id, codigo]);
+  return codigo;
+}
