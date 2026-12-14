@@ -59,6 +59,12 @@ CREATE TABLE IF NOT EXISTS integracao_shape (
   em TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (usuario_id, dia)
 );
+CREATE TABLE IF NOT EXISTS resumos (
+  usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+  hoje TEXT NOT NULL,
+  resumo JSONB NOT NULL,
+  atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 `;
 
 let pool = null;
