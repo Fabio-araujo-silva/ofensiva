@@ -35,3 +35,14 @@ const FRENTE = {
   pinguim: () => `<ellipse cx="50" cy="64" rx="22" ry="24" fill="#fbfbff"/><path d="M45 58 l5 5 l5 -5 Z" fill="#ffb347"/>`,
   axolote: (c) => `<ellipse cx="50" cy="74" rx="17" ry="11" fill="${tom(c, 0.4)}"/>`,
 };
+
+const OLHO = '#1d1b22';
+/** A carinha de cada humor: olhos, boca e extras (bochecha, lágrima, zzz). */
+const CARAS = {
+  radiante: (boca) => `<path d="M40 43 l1.6 3.4 3.6.4 -2.7 2.4.8 3.6 -3.3-1.9 -3.3 1.9.8-3.6 -2.7-2.4 3.6-.4Z" fill="${OLHO}"/><path d="M60 43 l1.6 3.4 3.6.4 -2.7 2.4.8 3.6 -3.3-1.9 -3.3 1.9.8-3.6 -2.7-2.4 3.6-.4Z" fill="${OLHO}"/>${boca ? `<path d="M42 57 q8 10 16 0 Z" fill="#7a2730"/><path d="M45 61 q5 3 10 0" stroke="#ff8a8a" stroke-width="2" fill="none"/>` : ''}<circle cx="32" cy="56" r="4" fill="#ff8a8a" opacity=".55"/><circle cx="68" cy="56" r="4" fill="#ff8a8a" opacity=".55"/>`,
+  feliz: (boca) => `<path d="M35 49 q5 -6 10 0" stroke="${OLHO}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M55 49 q5 -6 10 0" stroke="${OLHO}" stroke-width="3" fill="none" stroke-linecap="round"/>${boca ? `<path d="M43 57 q7 7 14 0" stroke="${OLHO}" stroke-width="2.6" fill="none" stroke-linecap="round"/>` : ''}<circle cx="32" cy="56" r="3.5" fill="#ff8a8a" opacity=".45"/><circle cx="68" cy="56" r="3.5" fill="#ff8a8a" opacity=".45"/>`,
+  focado: (boca) => `<circle cx="40" cy="49" r="3.6" fill="${OLHO}"/><circle cx="60" cy="49" r="3.6" fill="${OLHO}"/><circle cx="41.2" cy="47.8" r="1.2" fill="#fff"/><circle cx="61.2" cy="47.8" r="1.2" fill="#fff"/><path d="M34 41 l11 3 M66 41 l-11 3" stroke="${OLHO}" stroke-width="2.6" stroke-linecap="round"/>${boca ? `<path d="M45 59 h10" stroke="${OLHO}" stroke-width="2.6" stroke-linecap="round"/>` : ''}`,
+  cansado: (boca) => `<path d="M35 49 h10 M55 49 h10" stroke="${OLHO}" stroke-width="3" stroke-linecap="round"/><path d="M36 46 q4 -2 8 0 M56 46 q4 -2 8 0" stroke="${OLHO}" stroke-width="1.6" fill="none" opacity=".5"/>${boca ? `<path d="M44 59 q3 -2 6 0 q3 2 6 0" stroke="${OLHO}" stroke-width="2.4" fill="none" stroke-linecap="round"/>` : ''}<path d="M70 36 q3 5 0 7 q-3 -2 0 -7Z" fill="#8ec5f5"/>`,
+  sonolento: (boca) => `<path d="M35 49 q5 4 10 0 M55 49 q5 4 10 0" stroke="${OLHO}" stroke-width="2.8" fill="none" stroke-linecap="round"/>${boca ? `<ellipse cx="50" cy="60" rx="3" ry="2.4" fill="${OLHO}"/>` : ''}<text x="70" y="30" font-size="11" font-weight="900" fill="#b3b3ec" font-family="system-ui">z</text><text x="78" y="21" font-size="8" font-weight="900" fill="#b3b3ec" font-family="system-ui">z</text>`,
+  triste: (boca) => `<circle cx="40" cy="50" r="3.4" fill="${OLHO}"/><circle cx="60" cy="50" r="3.4" fill="${OLHO}"/><path d="M34 44 l10 -3 M66 44 l-10 -3" stroke="${OLHO}" stroke-width="2.4" stroke-linecap="round"/>${boca ? `<path d="M43 61 q7 -6 14 0" stroke="${OLHO}" stroke-width="2.6" fill="none" stroke-linecap="round"/>` : ''}<path d="M37 55 q2 5 0 7 q-2 -2 0 -7Z" fill="#8ec5f5"/>`,
+};
