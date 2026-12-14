@@ -26,3 +26,16 @@ export function minutosDeEstudo(e, dia) {
   }
   return { min: Math.round(min), meta: Math.round(meta) };
 }
+
+/** O treino do dia em uma linha: { feito, descanso, nome } (nome = rotina escolhida ou a etiqueta do hábito). */
+export function treinoResumido(e, dia) {
+  const { rotina, td, descanso } = treinoDoDia(e, dia);
+  let feito = !!td?.concluido, folga = false, etiqueta = '';
+  for (const h of habitosDoMacro(e, 'treino')) {
+    if (h.tipo !== 'simnao') continue;
+    const v = e.dias?.[dia]?.[h.id];
+    if (v?.feito) { feito = true; etiqueta ||= v.tag || ''; }
+    if (v?.descanso) folga = true;
+  }
+  return { feito, descanso: !feito && (folga || descanso), nome: (td?.titulo || rotina?.titulo || etiqueta || '').slice(0, 60) };
+}
