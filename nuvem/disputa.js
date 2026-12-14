@@ -267,3 +267,27 @@ export async function interagir(c, grupoId, usuarioId, corpo) {
   )).rows[0];
   return { id: r.id };
 }
+
+// ---------- tempo real ----------
+
+/**
+ * Uma impressão digital barata de tudo que o painel do grupo mostra: se ela não
+ * mudou, o navegador já está em dia. Muda quando alguém grava, entra, sai, adota,
+ * interage, ganha troféu ou o dia vira.
+ */
+export async function versaoDoGrupo(c, grupoId, hoje = hojeNoFuso()) {
+  const r = (await c.query(
+    `SELECT g.nome, g.codigo, g.dono_id,
+       (SELECT count(*) FROM grupo_membros m WHERE m.grupo_id = g.id) AS membros,
+       (SELECT max(r.atualizado_em) FROM resumos r JOIN grupo_membros m ON m.usuario_id = r.usuario_id WHERE m.grupo_id = g.id) AS resumos,
+       (SELECT count(*) FROM bichinhos b JOIN grupo_membros m ON m.usuario_id = b.usuario_id WHERE m.grupo_id = g.id) AS bichos,
+       (SELECT max(b.atualizado_em) FROM bichinhos b JOIN grupo_membros m ON m.usuario_id = b.usuario_id WHERE m.grupo_id = g.id) AS bichos_em,
+       (SELECT max(e.id) FROM grupo_eventos e WHERE e.grupo_id = g.id) AS evento,
+       (SELECT count(*) FROM trofeus t WHERE t.grupo_id = g.id) AS trofeus
+     FROM grupos g WHERE g.id = $1`,
+    [grupoId],
+  )).rows[0];
+  if (!r) return null;
+  const t = (v) => (v ? new Date(v).getTime() : 0);
+  return [hoje, r.nome, r.codigo, r.dono_id, r.membros, t(r.resumos), r.bichos, t(r.bichos_em), r.evento ?? 0, r.trofeus].join('.');
+}
