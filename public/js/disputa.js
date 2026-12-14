@@ -115,3 +115,62 @@ function marcarVivo() {
   if (!el) return;
   el.classList.remove('pulso'); void el.offsetWidth; el.classList.add('pulso');
 }
+
+// ---------------------------------------------------------------------
+// grupos: criar, convidar, entrar, renomear, sair
+// ---------------------------------------------------------------------
+const linkDe = (codigo) => `${location.origin}/#convite=${codigo}`;
+
+async function criarGrupo(nome) {
+  try {
+    const { grupo } = await api('/grupos', { metodo: 'POST', corpo: { nome } });
+    await carregarLista();
+    abrirGrupo(grupo.id);
+    avisar(`Grupo "${grupo.nome}" criado: agora mande o link pros amigos`, 5000);
+  } catch (err) { avisar(err.message); }
+}
+
+async function copiarLink(codigo, nome) {
+  const url = linkDe(codigo);
+  const texto = `Bora disputar quem mantém a ofensiva (estudo, treino e dieta)? Entra no grupo "${nome}":`;
+  try {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: 'Ofensiva · Disputa', text: texto, url }); return; }
+  } catch (err) { if (err?.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(`${texto} ${url}`); avisar('Link do convite copiado'); }
+  catch { avisar(url, 8000); }
+}
+
+/** O convite pendente (do link): mostra o grupo e pergunta se quer entrar. */
+export async function conferirConvite() {
+  if (!NUVEM) return;
+  let codigo;
+  try { codigo = localStorage.getItem(LS_CONVITE); } catch {}
+  if (!codigo) return;
+  try { localStorage.removeItem(LS_CONVITE); } catch {}
+  let info;
+  try { info = await api(`/convites/${codigo}`); } catch (err) { avisar(err.message, 6000); return; }
+  if (info.jaMembro) { await carregarLista(); abrirGrupo(info.grupo.id); irParaDisputa(); return; }
+  const corpo = h('div', { class: 'ds-convite' },
+    h('div', { class: 'ds-convite-trofeu', 'aria-hidden': 'true' }, '🏆'),
+    h('p', null, 'Você foi chamado pra disputa do grupo ', h('b', null, info.grupo.nome), '.'),
+    h('div', { class: 'ds-rostos' }, info.membros.slice(0, 8).map((m) => rosto(m))),
+    h('p', { class: 'ajuda' }, `${info.membros.length} ${info.membros.length === 1 ? 'pessoa' : 'pessoas'} no grupo. Eles vão ver suas 3 ofensivas, o % de cada macro e um resumo (kcal do dia × meta, nome do treino, horas de estudo). Os hábitos e as comidas continuam só seus.`),
+    info.cheio ? h('p', { class: 'ajuda erro' }, 'O grupo está cheio (20 pessoas).') : null);
+  const modal = abrirModal('Convite pra Disputa', corpo, {
+    pe: [
+      h('button', { class: 'btn-secundario', onClick: () => modal.fechar() }, 'Agora não'),
+      h('button', { class: 'btn-primario', disabled: info.cheio, onClick: async () => {
+        try {
+          const r = await api(`/convites/${codigo}`, { metodo: 'POST' });
+          modal.fechar();
+          await carregarLista();
+          abrirGrupo(r.grupo.id);
+          irParaDisputa();
+          avisar(`🔥 Você entrou em "${r.grupo.nome}"`, 4500);
+        } catch (err) { avisar(err.message); }
+      } }, 'Entrar no grupo'),
+    ],
+  });
+}
+
+const irParaDisputa = () => setTimeout(() => document.getElementById('disputa')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
