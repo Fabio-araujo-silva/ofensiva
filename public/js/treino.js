@@ -47,3 +47,16 @@ export function lerCsv(texto) {
   if (linha.length > 1 || linha[0] !== '') linhas.push(linha);
   return linhas;
 }
+
+const MESES = { jan: 1, feb: 2, fev: 2, mar: 3, apr: 4, abr: 4, may: 5, mai: 5, jun: 6, jul: 7, aug: 8, ago: 8, sep: 9, set: 9, oct: 10, out: 10, nov: 11, dec: 12, dez: 12 };
+const dois = (n) => String(n).padStart(2, '0');
+
+/** "28 Nov 2026, 07:30" ou "2026-11-28 07:30:00" → { dia, minutos } (hora local de quem treinou) */
+export function dataDoCsv(texto) {
+  const s = String(texto ?? '').trim();
+  let m = /^(\d{1,2}) (\w{3})\w* (\d{4}),? (\d{1,2}):(\d{2})/.exec(s);
+  if (m && MESES[m[2].toLowerCase()]) return { dia: `${m[3]}-${dois(MESES[m[2].toLowerCase()])}-${dois(m[1])}`, minutos: Number(m[4]) * 60 + Number(m[5]) };
+  m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{1,2}):(\d{2})/.exec(s);
+  if (m) return { dia: `${m[1]}-${m[2]}-${m[3]}`, minutos: Number(m[4]) * 60 + Number(m[5]) };
+  return null;
+}
