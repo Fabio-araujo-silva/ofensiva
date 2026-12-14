@@ -196,3 +196,24 @@ export function treinoDoDia(e, dia) {
   const rotina = (t.rotinas ?? []).find((r) => r.id === id) ?? null;
   return { rotina, td, doPlano: !td?.rotinaId && !!rotina, descanso: !td?.rotinaId && planejado === 'descanso' };
 }
+
+// ---------- textos e números ----------
+
+const fmtKg = (kg) => `${String(Math.round(kg * 10) / 10).replace('.', ',')} kg`;
+
+/** "4 × 8–10 · até 80 kg" (aquecimento não conta) */
+export function resumoSeries(ex) {
+  const validas = (ex?.series ?? []).filter((s) => s.tipo !== 'warmup');
+  if (!validas.length) return 'sem séries';
+  const reps = validas.map((s) => s.reps).filter((r) => r > 0);
+  const kgs = validas.map((s) => s.kg).filter((k) => k > 0);
+  const seg = validas.map((s) => s.seg).filter((k) => k > 0);
+  const faixa = reps.length ? (Math.min(...reps) === Math.max(...reps) ? `${Math.round(reps[0])}` : `${Math.round(Math.min(...reps))}–${Math.round(Math.max(...reps))}`) : seg.length ? `${Math.round(Math.max(...seg))} s` : '';
+  return `${validas.length} × ${faixa || '—'}${kgs.length ? ` · até ${fmtKg(Math.max(...kgs))}` : ''}`;
+}
+
+/** Volume (kg × reps somados, sem aquecimento) de uma lista de exercícios. */
+export const volume = (exercicios) => Math.round((exercicios ?? []).reduce((s, ex) => s + (ex.series ?? []).filter((x) => x.tipo !== 'warmup').reduce((a, x) => a + (x.kg || 0) * (x.reps || 0), 0), 0));
+
+/** Quantas séries de trabalho tem a rotina. */
+export const totalSeries = (exercicios) => (exercicios ?? []).reduce((s, ex) => s + (ex.series ?? []).filter((x) => x.tipo !== 'warmup').length, 0);
