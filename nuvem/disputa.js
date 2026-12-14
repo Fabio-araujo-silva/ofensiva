@@ -340,3 +340,54 @@ export async function fecharSemanas(c, g, membros, hoje = hojeNoFuso()) {
   }
   return fechadas;
 }
+
+// ---------- o painel ----------
+
+/** Os grupos da pessoa (pra escolher na aba). */
+export async function listarGrupos(c, usuarioId) {
+  return (await c.query(
+    `SELECT g.id, g.nome, g.dono_id = $1 AS dono, (SELECT count(*) FROM grupo_membros x WHERE x.grupo_id = g.id) AS membros
+     FROM grupos g JOIN grupo_membros m ON m.grupo_id = g.id WHERE m.usuario_id = $1 ORDER BY m.entrou_em`,
+    [usuarioId],
+  )).rows;
+}
+
+const nomeCurto = (n) => String(n || 'Alguém').trim().split(/\s+/)[0];
+
+/**
+ * Tudo que a aba Disputa mostra de um grupo. Se o navegador mandou a versão que
+ * já tem e nada mudou → { igual: true } (a pergunta de tempo real fica barata).
+ */
+export async function painelDoGrupo(c, grupoId, usuarioId, versaoCliente = null, agora = new Date()) {
+  const hoje = hojeNoFuso(agora);
+  const g = await grupoDaPessoa(c, grupoId, usuarioId);
+  const antes = await versaoDoGrupo(c, g.id, hoje);
+  if (versaoCliente && versaoCliente === antes) return { igual: true, versao: antes };
+
+  const membros = (await c.query(
+    `SELECT u.id, u.nome, u.foto, m.entrou_em FROM grupo_membros m JOIN usuarios u ON u.id = m.usuario_id WHERE m.grupo_id = $1 ORDER BY m.entrou_em`,
+    [g.id],
+  )).rows;
+  const ids = membros.map((m) => m.id);
+  await refrescarResumos(c, ids, hoje);
+  const resumos = new Map((await c.query('SELECT usuario_id, resumo FROM resumos WHERE usuario_id = ANY($1)', [ids])).rows.map((r) => [r.usuario_id, r.resumo]));
+  const bichos = (await c.query('SELECT * FROM bichinhos WHERE usuario_id = ANY($1) ORDER BY criado_em', [ids])).rows.map(bichoPublico);
+  const comResumo = membros.map((m) => ({ ...m, nome: nomeCurto(m.nome), resumo: resumos.get(m.id) ?? null }));
+  await fecharSemanas(c, g, comResumo, hoje);
+
+  const trofeus = (await c.query('SELECT semana, resultado FROM trofeus WHERE grupo_id = $1 ORDER BY semana DESC LIMIT 30', [g.id])).rows;
+  const eventos = (await c.query(
+    `SELECT e.id, e.usuario_id AS autor, e.tipo, e.dados, e.em FROM grupo_eventos e WHERE e.grupo_id = $1 ORDER BY e.id DESC LIMIT 40`,
+    [g.id],
+  )).rows;
+  return {
+    versao: await versaoDoGrupo(c, g.id, hoje),
+    hoje,
+    hora: horaNoFuso(agora),
+    eu: usuarioId,
+    grupo: { id: g.id, nome: g.nome, codigo: g.codigo, dono: g.dono_id, criadoEm: g.criado_em },
+    membros: comResumo.map((m) => ({ id: m.id, nome: m.nome, foto: m.foto, entrouEm: m.entrou_em, resumo: m.resumo, bichinhos: bichos.filter((b) => b.dono === m.id) })),
+    trofeus,
+    eventos,
+  };
+}
