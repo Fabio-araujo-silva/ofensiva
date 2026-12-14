@@ -89,3 +89,25 @@ export const mediaDosDias = (dias) => {
   const vale = dias.filter((p) => p != null);
   return vale.length ? vale.reduce((a, b) => a + b, 0) / vale.length : 0;
 };
+
+/**
+ * Os 3 macros lado a lado num dia: { estudo: { tem, hoje, ofensiva, recorde, semana, mediaSemana }, … }
+ * `tem` = a pessoa tem algum hábito nesse macro.
+ */
+export function painelMacros(e, dia, hoje, limiar) {
+  const r = {};
+  for (const { id } of MACROS) {
+    const tem = habitosDoMacro(e, id).length > 0;
+    const semana = tem ? semanaMacro(e, id, dia, hoje) : Array(7).fill(null);
+    r[id] = {
+      tem,
+      hoje: tem ? notaMacro(e, id, dia).media : 0,
+      garantido: tem && okGeral(notaMacro(e, id, dia), limiar),
+      ofensiva: tem ? ofensivaMacro(e, id, hoje, limiar) : 0,
+      recorde: tem ? recordeMacro(e, id, hoje, limiar) : 0,
+      semana,
+      mediaSemana: tem ? mediaDosDias(semana) : 0,
+    };
+  }
+  return r;
+}
