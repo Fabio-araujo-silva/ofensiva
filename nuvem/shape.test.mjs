@@ -79,6 +79,20 @@ test('o Shape corrige pra menos só o que ele mesmo mandou', () => {
   assert.equal(e.dias[DIA].hAgua.ml, 3800);
 });
 
+test('o dia do Shape (kcal, macros, gasto e meta) fica guardado pra aba Dieta', () => {
+  const pedido = lerPedido({ email: 'a@b.c', dia: DIA, kcal: 1800, ml: 2000, macros: { p: 160.4, c: 180, g: 55 }, gasto: 2900, meta: 2000 });
+  assert.deepEqual(pedido.totais.dieta, { p: 160, c: 180, g: 55, gasto: 2900, meta: 2000 });
+  const e = estado();
+  assert.equal(aplicarShape(e, DIA, pedido.totais, null).mudou, true);
+  assert.deepEqual(e.nutricao.dias[DIA].shape, { kcal: 1800, p: 160, c: 180, g: 55, gasto: 2900, meta: 2000, ml: 2000 });
+  // o mesmo dia de novo: nada muda
+  assert.equal(aplicarShape(e, DIA, pedido.totais, { ...pedido.totais }).mudou, false);
+  // sem macros (Shape antigo): só as kcal
+  const velho = estado();
+  aplicarShape(velho, DIA, lerPedido({ email: 'a@b.c', dia: DIA, kcal: 900 }).totais, null);
+  assert.deepEqual(velho.nutricao.dias[DIA].shape, { kcal: 900 });
+});
+
 test('zerar no Shape apaga o registro que ele criou, e o dia vazio some', () => {
   const e = estado();
   aplicarShape(e, DIA, { kcal: 500, ml: 950 }, null);
