@@ -183,3 +183,31 @@ function cartaoMacros(e, consumo) {
         : 'Algumas comidas não têm macros: o anel mostra só o que foi informado.')
       : null);
 }
+
+/** Água: um copo que enche, botões de somar e a meta. */
+function cartaoAgua(agua) {
+  const f = agua.metaMl ? Math.min(1, agua.ml / agua.metaMl) : 0;
+  const litros = (ml) => `${fmt(ml / 1000, ml % 1000 ? 2 : 0)} L`;
+  return h('div', { class: `card dt-agua ${f >= 1 ? 'cheia' : ''}` },
+    h('div', { class: 'dt-cab' }, h('h3', null, '💧 Água'), h('span', { class: 'dt-pilula' }, `${pct(f)}`)),
+    h('div', { class: 'dt-agua-corpo' },
+      h('div', { class: 'dt-copo', style: { '--f': f.toFixed(3) }, role: 'img', 'aria-label': `${litros(agua.ml)} de ${litros(agua.metaMl)}` },
+        h('div', { class: 'dt-copo-agua' }, h('i'), h('i'))),
+      h('div', { class: 'dt-agua-info' },
+        h('div', { class: 'dt-agua-num' }, h('b', null, litros(agua.ml)), h('span', null, ` de ${litros(agua.metaMl)}`)),
+        h('p', { class: 'ajuda' }, f >= 1 ? 'Meta batida 🎉' : `Faltam ${litros(agua.metaMl - agua.ml)}${agua.par ? '' : ' (sem hábito de água: fica guardado na dieta)'}.`),
+        h('div', { class: 'dt-agua-botoes' },
+          [250, 500, 750].map((ml) => h('button', { class: 'btn-secundario', onClick: () => somarAgua(ml) }, `+${ml} ml`)),
+          h('button', { class: 'btn-texto', title: 'Tirar 250 ml', 'aria-label': 'Tirar 250 ml', disabled: agua.ml <= 0, onClick: () => somarAgua(-250) }, '−250')))));
+}
+
+/** Creatina: tomou hoje? e há quantos dias seguidos. */
+function cartaoCreatina(cr, e) {
+  const g = e.nutricao.metas.creatinaG;
+  return h('div', { class: `card dt-creatina ${cr.tomou ? 'tomou' : ''}` },
+    h('div', { class: 'dt-cab' }, h('h3', null, '💊 Creatina'), cr.seguidos ? h('span', { class: 'dt-pilula' }, `🔥 ${cr.seguidos} ${cr.seguidos === 1 ? 'dia' : 'dias'}`) : null),
+    h('button', { class: `dt-cr-botao ${cr.tomou ? 'on' : ''}`, 'aria-pressed': String(cr.tomou), onClick: alternarCreatina },
+      h('span', { class: 'dt-cr-check' }, cr.tomou ? '✓' : ''),
+      h('span', null, cr.tomou ? `Tomei ${fmt(g, 0)} g hoje` : `Tomar ${fmt(g, 0)} g`)),
+    h('p', { class: 'ajuda' }, 'Todo dia, até no descanso: o que conta é a constância (o músculo satura em ~3–4 semanas).'));
+}
