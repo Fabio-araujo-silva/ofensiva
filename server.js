@@ -7,6 +7,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { gzipSync } from 'node:zlib';
 import { medir, perda, total } from './lib/medir.js';
 import { configHsk, criarHsk } from './lib/hsk-servidor.js';
+import { buscarNoHevy, ErroHevy } from './lib/hevy.js';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 try {
@@ -392,6 +393,14 @@ const servidor = http.createServer(async (req, res) => {
     }
     if (rota === '/api/estado/rev' && req.method === 'GET') {
       return responderJSON(res, 200, { rev: (await carregarEstado()).rev });
+    }
+    if (rota === '/api/hevy' && req.method === 'POST') {
+      try {
+        return responderJSON(res, 200, await buscarNoHevy(req.headers['x-hevy-chave']));
+      } catch (e) {
+        if (e instanceof ErroHevy) return responderJSON(res, e.status, { erro: e.message });
+        throw e;
+      }
     }
     if (rota === '/api/disputa' || rota.startsWith('/api/disputa/')) {
       // a Disputa precisa de contas (amigos): só existe na versão online
