@@ -6,6 +6,8 @@ import { S, mudar, render, abrirModal, avisar, botaoConfirmar, copiaRecuperavel,
 import { TIPOS, PALETA, instanciar, descricaoMeta, normalizar } from './habitos.js';
 import { SUGESTOES, modeloVazio } from './sugestoes.js';
 import { MACROS, macroSugerido, macroDe } from './macros.js';
+import { abrirCorpo, abrirMetas } from './dieta.js';
+import { METAS_PADRAO, metaDeDeficit } from './nutri.js';
 
 const EMOJIS = ['💧', '👟', '📚', '🏋️', '📖', '😴', '🧘', '🗣️', '💻', '🥗', '✍️', '🤸', '🏮', '🎸', '🧠', '🏃', '🚴', '🍎', '☀️', '🧹', '💊', '📵', '🎨', '⭐'];
 
@@ -240,6 +242,20 @@ export function abrirNovoHabito() {
 // =====================================================================
 // ajustes
 // =====================================================================
+/** Dieta nos Ajustes: o corpo (pro gasto) e as metas — déficit (acende a ofensiva), calorias e macros. */
+function blocoDieta(e, fecharAjustes) {
+  const c = e.nutricao?.corpo ?? {};
+  const m = { ...METAS_PADRAO, ...(e.nutricao?.metas ?? {}) };
+  const corpoTxt = c.pesoKg ? `${fmt(c.pesoKg)} kg · ${c.alturaCm} cm · ${c.sexo === 'f' ? 'feminino' : 'masculino'}` : 'não preenchido (sem ele não dá pra saber o gasto nem o déficit)';
+  return h('div', { class: 'bloco' },
+    h('h4', null, 'Dieta'),
+    h('p', { class: 'ajuda' }, `Meta de déficit: −${fmt(metaDeDeficit(e), 0)} kcal/dia · comer ≈ ${fmt(m.kcal, 0)} kcal · proteína ${fmt(m.p, 0)} g, carbo ${fmt(m.c, 0)} g, gordura ${fmt(m.g, 0)} g.`),
+    h('p', { class: 'ajuda' }, `Corpo: ${corpoTxt}. A ofensiva da Dieta acende pelo déficit do dia (o gasto conta passos, escadas e o treino feito).`),
+    h('div', { class: 'linha' },
+      h('button', { class: 'btn-secundario', onClick: () => { fecharAjustes(); abrirMetas(); } }, 'Metas (déficit, calorias, macros)'),
+      h('button', { class: 'btn-secundario', onClick: () => { fecharAjustes(); abrirCorpo(); } }, 'Corpo')));
+}
+
 export function abrirAjustes() {
   const corpo = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } });
   let modal;
@@ -313,6 +329,8 @@ export function abrirAjustes() {
           })),
         h('p', { class: 'ajuda' }, 'A média é de todos os hábitos do dia. Cada hábito também tem a própria ofensiva, que conta só os dias em que bateu 100% (ou descanso).'),
         h('label', { class: 'alternar' }, h('input', { type: 'checkbox', checked: e.perfil.som !== false, onChange: (ev) => mudar((st) => (st.perfil.som = ev.target.checked)) }), 'Sons de comemoração')),
+
+      blocoDieta(e, () => modal.fechar()),
 
       h('div', { class: 'bloco' },
         h('div', { class: 'linha' }, h('h4', { class: 'cresce' }, 'Hábitos'), h('button', { class: 'btn-primario', onClick: () => { modal.fechar(); abrirNovoHabito(); } }, svg(ICONES.mais), 'Novo hábito')),

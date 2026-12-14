@@ -5,6 +5,10 @@ import { instanciar, descricaoMeta } from './habitos.js';
 import { SUGESTOES, modeloVazio } from './sugestoes.js';
 import { abrirEditor } from './ajustes.js';
 import { SVG_CLAUDINHO, reagir } from './claudinho.js';
+import { METAS_PADRAO } from './nutri.js';
+
+/** O hábito da dieta (kcal com teto): com ele, o onboarding pergunta déficit, calorias, macros e corpo. */
+const ehDietaKcal = (x) => x.tipo === 'numero' && (x.metricas ?? []).some((m) => /kcal/i.test(m.unidade ?? '') && m.limite);
 
 export function abrirOnboarding() {
   const e = S.estado;
@@ -14,6 +18,12 @@ export function abrirOnboarding() {
     nascimento: e.perfil.nascimento || '',
     // escolhidos: lista de modelos (cópias editáveis). chave = sugestaoId ou id local
     escolhidos: [],
+    // a dieta de cada pessoa: a meta é o déficit (o corpo é pra saber o gasto)
+    dieta: (() => {
+      const c = e.nutricao?.corpo ?? {}, m = { ...METAS_PADRAO, ...(e.nutricao?.metas ?? {}) };
+      const txt = (n) => (n || n === 0 ? String(n).replace('.', ',') : '');
+      return { sexo: c.sexo ?? '', peso: txt(c.pesoKg), altura: txt(c.alturaCm), deficit: txt(m.deficit), kcal: txt(m.kcal), p: txt(m.p), c: txt(m.c), g: txt(m.g) };
+    })(),
   };
   const raiz = h('div', { class: 'onb', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Boas-vindas' });
   const caixa = h('div', { class: 'onb-caixa' });
@@ -84,7 +94,9 @@ export function abrirOnboarding() {
   function passo2() {
     const itens = st.escolhidos.map((x, idx) => {
       const campos = [h('input', { class: 'nome', value: x.nome, maxlength: '40', 'aria-label': 'Nome do hábito', onInput: (ev) => (x.nome = ev.target.value) })];
-      if (x.tipo === 'numero' && x.combinar === 'soma') {
+      if (ehDietaKcal(x)) {
+        campos.push(h('span', { class: 'ajuda' }, 'acende pelo déficit do dia: as metas ficam logo abaixo'));
+      } else if (x.tipo === 'numero' && x.combinar === 'soma') {
         // meta única: as métricas somam (o quanto cada uma vale se ajusta no lápis)
         campos.push(h('div', { class: 'linha' },
           h('input', { class: 'entrada', type: 'text', inputmode: 'decimal', value: String(x.total.meta).replace('.', ','), 'aria-label': `Meta de ${x.nome}`, onInput: (ev) => (x.total.meta = numeroLivre(ev.target.value)) }),
@@ -118,12 +130,49 @@ export function abrirOnboarding() {
     caixa.replaceChildren(passos(),
       h('h1', null, 'Ajuste as metas'),
       h('p', { class: 'sub' }, 'Comece com metas que você bate num dia normal — dá pra aumentar depois em Ajustes. O lápis abre todas as opções (cor, emoji, cronômetro…).'),
-      h('div', { class: 'ajuste-lista' }, itens));
+      h('div', { class: 'ajuste-lista' }, itens),
+      st.escolhidos.some(ehDietaKcal) ? blocoDieta() : null);
     barra.replaceChildren(
       h('button', { class: 'btn-secundario', onClick: () => ir(1) }, 'Voltar'),
       h('button', { class: 'btn-primario', onClick: () => { const erro = validarTodos(); erro ? avisar(erro) : ir(3); } }, 'Continuar', svg(ICONES.dir)));
   }
+  // ---------- 2b: a dieta (só com o hábito da dieta) ----------
+  function blocoDieta() {
+    const d = st.dieta;
+    const campo = (id, rot, dica) => h('div', { class: 'campo cresce' }, h('label', null, rot),
+      h('input', { class: 'entrada', type: 'text', inputmode: 'decimal', value: d[id], placeholder: dica, onInput: (ev) => (d[id] = ev.target.value) }));
+    return h('div', { class: 'ajuste-item onb-dieta', style: { '--c': '#a6dd8f' } },
+      h('span', { class: 'em' }, '🥗'),
+      h('div', { class: 'ajuste-campos' },
+        h('b', null, 'Sua dieta'),
+        h('span', { class: 'ajuda' }, 'A ofensiva da Dieta acende pelo déficit: comer abaixo do que o corpo gastou no dia (basal + passos, escadas e treino). Pra saber o gasto, o app precisa do seu corpo — fica só na sua conta.'),
+        h('div', { class: 'linha' }, campo('deficit', 'Déficit por dia (kcal)', 'ex.: 500'), campo('kcal', 'Calorias pra comer', 'ex.: 2000')),
+        h('div', { class: 'linha' }, campo('p', 'Proteína (g)', 'ex.: 150'), campo('c', 'Carbo (g)', 'ex.: 200'), campo('g', 'Gordura (g)', 'ex.: 60')),
+        h('div', { class: 'segmentos' }, [['m', 'Masculino'], ['f', 'Feminino']].map(([v, rot]) =>
+          h('button', { class: d.sexo === v ? 'on' : '', onClick: () => { d.sexo = v; passo2(); } }, rot))),
+        h('div', { class: 'linha' }, campo('peso', 'Peso (kg)', 'ex.: 80'), campo('altura', 'Altura (cm)', 'ex.: 175')),
+        st.nascimento ? null : h('span', { class: 'ajuda' }, 'A idade (pro basal) sai da data de nascimento do primeiro passo.')));
+  }
+  /** A dieta preenchida → { corpo, metas } ou { erro }. Corpo em branco pode (o gasto fica pra depois). */
+  function dietaValida() {
+    const d = st.dieta, n = (k) => numeroLivre(d[k]);
+    const metas = {};
+    const faixas = { deficit: [0, 2000, 'Déficit'], kcal: [800, 6000, 'Calorias'], p: [0, 500, 'Proteína'], c: [0, 900, 'Carbo'], g: [0, 300, 'Gordura'] };
+    for (const [k, [min, max, rot]] of Object.entries(faixas)) {
+      const v = n(k);
+      if (v == null || v < min || v > max) return { erro: `${rot}: entre ${min} e ${max}.` };
+      metas[k] = Math.round(v);
+    }
+    const peso = n('peso'), altura = n('altura');
+    if (!d.peso.trim() && !d.altura.trim() && !d.sexo) return { metas, corpo: null };
+    if (!d.sexo) return { erro: 'Escolha o sexo (pra fórmula do basal).' };
+    if (!(peso >= 25 && peso <= 350)) return { erro: 'Peso entre 25 e 350 kg.' };
+    if (!(altura >= 100 && altura <= 250)) return { erro: 'Altura entre 100 e 250 cm.' };
+    return { metas, corpo: { sexo: d.sexo, pesoKg: Math.round(peso * 10) / 10, alturaCm: Math.round(altura) } };
+  }
+
   function validarTodos() {
+    if (st.escolhidos.some(ehDietaKcal)) { const r = dietaValida(); if (r.erro) return r.erro; }
     for (const x of st.escolhidos) {
       if (!x.nome?.trim()) return 'Todo hábito precisa de nome.';
       if (x.tipo === 'numero' && (x.combinar === 'soma' ? !(x.total?.meta > 0) : x.metricas.some((m) => !(m.meta > 0)))) return `Confira a meta de ${x.nome}.`;
@@ -160,9 +209,16 @@ export function abrirOnboarding() {
       est.perfil.nome = st.nome.trim();
       if (st.nascimento) est.perfil.nascimento = st.nascimento;
       const existentes = new Set(est.habitos.map((x) => x.nome.toLowerCase()));
+      const dieta = st.escolhidos.some(ehDietaKcal) ? dietaValida() : null;
+      if (dieta && !dieta.erro) {
+        est.nutricao = { ...(est.nutricao ?? {}), metas: { ...METAS_PADRAO, ...(est.nutricao?.metas ?? {}), ...dieta.metas } };
+        if (dieta.corpo) est.nutricao.corpo = { ...(est.nutricao.corpo ?? {}), ...dieta.corpo };
+      }
       for (const x of st.escolhidos) {
         if (existentes.has(x.nome.trim().toLowerCase())) continue; // refazendo onboarding: não duplica
         const { _chave, ...modelo } = x;
+        // o teto de kcal do hábito da dieta é a meta de calorias (vale quando não dá pra saber o gasto)
+        if (dieta?.metas && ehDietaKcal(modelo)) modelo.metricas = modelo.metricas.map((m) => (m.limite && /kcal/i.test(m.unidade ?? '') ? { ...m, meta: dieta.metas.kcal } : m));
         modelo.nome = modelo.nome.trim();
         if (modelo.tipo === 'checklist') modelo.itens = modelo.itens.map((i) => ({ ...i }));
         est.habitos.push(instanciar(modelo, hoje));
