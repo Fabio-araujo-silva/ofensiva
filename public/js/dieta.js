@@ -211,3 +211,45 @@ function cartaoCreatina(cr, e) {
       h('span', null, cr.tomou ? `Tomei ${fmt(g, 0)} g hoje` : `Tomar ${fmt(g, 0)} g`)),
     h('p', { class: 'ajuda' }, 'Todo dia, até no descanso: o que conta é a constância (o músculo satura em ~3–4 semanas).'));
 }
+
+/** As comidas do dia por refeição, com o formulário rápido de lançar. */
+function cartaoComidas(e, consumo) {
+  const nd = e.nutricao.dias[S.dia];
+  const itens = nd?.itens ?? [];
+  const lancar1 = (ev) => {
+    ev.preventDefault();
+    const f = ev.currentTarget;
+    const nome = f.nome.value.trim();
+    const k = numeroLivre(f.kcal.value);
+    if (!nome) { avisar('Diga o que comeu'); f.nome.focus(); return; }
+    if (k == null || k < 0 || k > 5000) { avisar('Coloque as kcal (0 a 5.000)'); f.kcal.focus(); return; }
+    const g = (campo) => { const n = numeroLivre(f[campo].value); return n != null && n >= 0 ? Math.round(n * 10) / 10 : null; };
+    const p = g('p'), c = g('c'), gg = g('g');
+    lancar({ nome: nome.slice(0, 60), refeicao: f.refeicao.value, kcal: Math.round(k), ...(p != null && { p }), ...(c != null && { c }), ...(gg != null && { g: gg }) });
+    f.reset();
+    f.refeicao.value = refeicaoAgora();
+    f.nome.focus();
+  };
+  const form = h('form', { class: 'dt-form', onSubmit: lancar1 },
+    h('select', { name: 'refeicao', 'aria-label': 'Refeição', 'data-campo': 'dt-ref' }, REFEICOES.map((r) => h('option', { value: r.id, selected: r.id === refeicaoAgora() }, r.nome))),
+    h('input', { name: 'nome', type: 'text', placeholder: 'O que comeu? ex.: arroz e frango', maxlength: '60', autocomplete: 'off', 'data-campo': 'dt-nome', class: 'dt-f-nome' }),
+    h('input', { name: 'kcal', type: 'text', inputmode: 'decimal', placeholder: 'kcal', 'aria-label': 'kcal', 'data-campo': 'dt-kcal', class: 'dt-f-num' }),
+    h('input', { name: 'p', type: 'text', inputmode: 'decimal', placeholder: 'P g', 'aria-label': 'proteína em gramas', 'data-campo': 'dt-p', class: 'dt-f-num' }),
+    h('input', { name: 'c', type: 'text', inputmode: 'decimal', placeholder: 'C g', 'aria-label': 'carboidrato em gramas', 'data-campo': 'dt-c', class: 'dt-f-num' }),
+    h('input', { name: 'g', type: 'text', inputmode: 'decimal', placeholder: 'G g', 'aria-label': 'gordura em gramas', 'data-campo': 'dt-g', class: 'dt-f-num' }),
+    h('button', { class: 'btn-primario dt-f-ok', type: 'submit', 'aria-label': 'Lançar comida', html: ICONES.mais }));
+  const grupos = REFEICOES.map((r) => ({ r, lista: itens.filter((i) => (i.refeicao ?? 'lanche') === r.id) })).filter((g) => g.lista.length);
+  return h('div', { class: 'card dt-comidas' },
+    h('div', { class: 'dt-cab' }, h('h3', null, 'Comidas'), h('span', { class: 'dt-pilula' }, kcal(itens.reduce((a, i) => a + (Number(i.kcal) || 0), 0)))),
+    form,
+    grupos.length ? h('div', { class: 'dt-refeicoes' }, grupos.map(({ r, lista }) => h('div', { class: 'dt-ref' },
+      h('div', { class: 'dt-ref-cab' }, h('b', null, r.nome), h('span', null, kcal(lista.reduce((a, i) => a + (Number(i.kcal) || 0), 0)))),
+      h('ul', null, lista.map((i) => h('li', null,
+        h('span', { class: 'dt-item-nome' }, i.nome),
+        h('span', { class: 'dt-item-mac' }, [i.p != null ? `P ${fmt(i.p)}` : null, i.c != null ? `C ${fmt(i.c)}` : null, i.g != null ? `G ${fmt(i.g)}` : null].filter(Boolean).join(' · ')),
+        h('b', null, fmt(i.kcal, 0)),
+        h('button', { class: 'btn-texto dt-item-x', 'aria-label': `Apagar ${i.nome}`, onClick: () => apagarItem(i.id), html: ICONES.x }))))))) : null,
+    consumo.origem === 'shape'
+      ? h('p', { class: 'ajuda' }, `Do Shape: ${kcal(e.nutricao.dias[S.dia].shape.kcal)} lançadas lá. O que você lançar aqui soma por cima.`)
+      : !itens.length ? h('p', { class: 'ajuda' }, 'Nada lançado ainda. As kcal daqui vão pro hábito da dieta (e pra Disputa).') : null);
+}
