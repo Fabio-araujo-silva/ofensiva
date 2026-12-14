@@ -110,3 +110,23 @@ export function treinosDoCsv(texto) {
     .map(({ porEx, ...t }) => ({ ...t, exercicios: [...porEx].map(([titulo, series]) => ({ titulo, series: series.slice(0, 40) })) }))
     .sort((a, b) => (a.dia === b.dia ? b.minuto - a.minuto : a.dia < b.dia ? 1 : -1));
 }
+
+const chaveTitulo = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'treino';
+
+/**
+ * Os treinos feitos viram rotinas: uma por título ("Push 1", "Pull 1"…), com os
+ * exercícios e cargas da última vez. → [{ id, titulo, exercicios, vezes, ultima, fonte: 'csv' }]
+ */
+export function rotinasDosTreinos(treinos) {
+  const porTitulo = new Map();
+  for (const t of treinos) {
+    const k = chaveTitulo(t.titulo);
+    const r = porTitulo.get(k);
+    if (!r) porTitulo.set(k, { id: `r:${k}`, titulo: t.titulo, exercicios: t.exercicios, vezes: 1, ultima: t.dia, fonte: 'csv' });
+    else {
+      r.vezes++;
+      if (t.dia > r.ultima) Object.assign(r, { ultima: t.dia, exercicios: t.exercicios, titulo: t.titulo });
+    }
+  }
+  return [...porTitulo.values()].sort((a, b) => b.vezes - a.vezes || a.titulo.localeCompare(b.titulo, 'pt-BR'));
+}
