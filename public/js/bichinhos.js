@@ -46,3 +46,37 @@ const CARAS = {
   sonolento: (boca) => `<path d="M35 49 q5 4 10 0 M55 49 q5 4 10 0" stroke="${OLHO}" stroke-width="2.8" fill="none" stroke-linecap="round"/>${boca ? `<ellipse cx="50" cy="60" rx="3" ry="2.4" fill="${OLHO}"/>` : ''}<text x="70" y="30" font-size="11" font-weight="900" fill="#b3b3ec" font-family="system-ui">z</text><text x="78" y="21" font-size="8" font-weight="900" fill="#b3b3ec" font-family="system-ui">z</text>`,
   triste: (boca) => `<circle cx="40" cy="50" r="3.4" fill="${OLHO}"/><circle cx="60" cy="50" r="3.4" fill="${OLHO}"/><path d="M34 44 l10 -3 M66 44 l-10 -3" stroke="${OLHO}" stroke-width="2.4" stroke-linecap="round"/>${boca ? `<path d="M43 61 q7 -6 14 0" stroke="${OLHO}" stroke-width="2.6" fill="none" stroke-linecap="round"/>` : ''}<path d="M37 55 q2 5 0 7 q-2 -2 0 -7Z" fill="#8ec5f5"/>`,
 };
+
+/** Acessórios por cima de tudo. */
+const ACESSORIO = {
+  nenhum: () => '',
+  laco: () => `<g transform="translate(66 24) rotate(18)"><path d="M0 0 L-11 -7 L-11 7 Z M0 0 L11 -7 L11 7 Z" fill="#ff5d8f"/><circle r="3.4" fill="#ff8fb1"/></g>`,
+  oculos: () => `<g fill="none" stroke="#1d1b22" stroke-width="2.4"><circle cx="40" cy="49" r="7.5" fill="rgba(142,197,245,.25)"/><circle cx="60" cy="49" r="7.5" fill="rgba(142,197,245,.25)"/><path d="M47.5 49 h5 M32.5 47 l-6 -2 M67.5 47 l6 -2"/></g>`,
+  bone: () => `<path d="M28 32 q22 -22 44 0 Z" fill="#e2453c"/><path d="M60 30 q16 -2 22 6 q-12 2 -24 -1 Z" fill="#b8322b"/><circle cx="50" cy="17" r="2.6" fill="#b8322b"/>`,
+  cachecol: () => `<path d="M27 64 q23 12 46 0 l-1 8 q-22 10 -44 0 Z" fill="#4fa8e8"/><path d="M60 70 l4 18 l8 -2 l-4 -16 Z" fill="#3a8fd0"/><path d="M33 67 v6 M41 69 v6 M49 70 v6 M57 69 v6 M65 67 v6" stroke="#fff" stroke-width="1.6" opacity=".55"/>`,
+  fone: () => `<path d="M24 50 q0 -34 26 -34 q26 0 26 34" stroke="#2b2b33" stroke-width="4.5" fill="none"/><rect x="17" y="44" width="11" height="16" rx="5" fill="#ff9a3c"/><rect x="72" y="44" width="11" height="16" rx="5" fill="#ff9a3c"/>`,
+  faixa: () => `<path d="M24 36 q26 -10 52 0 l0 7 q-26 -10 -52 0 Z" fill="#ff5252"/><path d="M76 38 l10 6 l-3 4 Z M76 40 l8 12 l-4 2 Z" fill="#e23b3b"/>`,
+};
+
+/**
+ * SVG do bichinho. b = { especie, cor, acessorio }, humor = id do humor.
+ * → string SVG (pronta pra innerHTML)
+ */
+export function svgBichinho(b, humor = 'feliz', { titulo = '' } = {}) {
+  const especie = ESPECIES.some((x) => x.id === b?.especie) ? b.especie : 'gato';
+  const c = especie === 'panda' ? '#f4f4f8' : b?.cor ?? '#ff9a3c';
+  const e = tom(c, -0.22);
+  const corpo = especie === 'pinguim' ? '#2c2c38' : c;
+  const caraDe = CARAS[humor] ?? CARAS.feliz;
+  return `<svg viewBox="0 0 100 100" class="bicho-svg esp-${especie}" role="img" aria-label="${esc(titulo)}">`
+    + `<ellipse cx="50" cy="94" rx="26" ry="4.5" fill="rgba(0,0,0,.28)" class="bicho-sombra"/>`
+    + `<g class="bicho-corpo">`
+    + (ATRAS[especie]?.(especie === 'pinguim' ? corpo : c, e) ?? '')
+    + `<ellipse cx="50" cy="58" rx="32" ry="33" fill="${corpo}"/>`
+    + `<ellipse cx="40" cy="38" rx="12" ry="7" fill="#fff" opacity=".18" transform="rotate(-20 40 38)"/>`
+    + (FRENTE[especie]?.(c) ?? '')
+    + `<ellipse cx="36" cy="90" rx="8" ry="4.5" fill="${especie === 'pinguim' ? '#ffb347' : e}"/><ellipse cx="64" cy="90" rx="8" ry="4.5" fill="${especie === 'pinguim' ? '#ffb347' : e}"/>`
+    + `<g class="bicho-cara">${caraDe(especie !== 'pinguim')}</g>`
+    + (ACESSORIO[b?.acessorio] ?? ACESSORIO.nenhum)()
+    + `</g></svg>`;
+}
