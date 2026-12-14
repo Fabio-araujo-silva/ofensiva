@@ -101,7 +101,8 @@ export function inicioHabito(e, h) {
   return ini;
 }
 
-function contaSequencia(hoje, ini, ok) {
+/** Dias seguidos em que `ok(dia)` vale, contando de hoje pra trás (hoje em aberto não quebra). */
+export function contaSequencia(hoje, ini, ok) {
   let d = hoje;
   let n = 0;
   if (!ok(d)) d = somaDias(d, -1); // hoje ainda pode ser feito: não quebra
