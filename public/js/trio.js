@@ -33,6 +33,7 @@ export function fraseComparacao(painel, quando = 'hoje') {
   const c = compararMacros(painel);
   if (!c.lider) return 'Escolha o macro de cada hábito pra acender as 3 chamas.';
   if (c.ordem.length === 1) return `Só ${macroPorId(c.lider.id).nome} tem hábitos por enquanto.`;
+  if (c.lider.p <= 0) return quando === 'hoje' ? 'Nada marcado ainda hoje: o primeiro registro acende a disputa entre os três.' : 'Nada marcado nesse dia.';
   const l = macroPorId(c.lider.id), t = macroPorId(c.lanterna.id);
   if (c.diferenca < 0.05) return c.lider.p >= 0.999 ? `Os três fechados ${quando} 🔥` : `Os três empatados em ${pct(c.lider.p)} ${quando}: tudo equilibrado.`;
   return `${l.emoji} ${l.nome} puxa ${quando} (${pct(c.lider.p)}) e ${t.emoji} ${t.nome} segura (${pct(c.lanterna.p)}): ${Math.round(c.diferenca * 100)} pontos de diferença.`;
