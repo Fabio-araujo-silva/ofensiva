@@ -50,3 +50,68 @@ async function api(caminho, { metodo = 'GET', corpo } = {}) {
   if (!r.ok) throw new ErroApi(r.status, j.erro || j.mensagem || `Erro ${r.status}`);
   return j;
 }
+
+// ---------------------------------------------------------------------
+// carregar e acompanhar ao vivo
+// ---------------------------------------------------------------------
+
+/** Lista de grupos e meus bichinhos; escolhe o grupo aberto (o último usado). */
+async function carregarLista() {
+  const j = await api('');
+  V.grupos = j.grupos ?? [];
+  V.meus = j.bichinhos ?? [];
+  const salvo = Number(localStorage.getItem(LS_GRUPO())) || null;
+  if (!V.grupos.some((g) => g.id === V.grupoId)) V.grupoId = V.grupos.some((g) => g.id === salvo) ? salvo : V.grupos[0]?.id ?? null;
+}
+
+function abrirGrupo(id) {
+  if (V.grupoId === id) return;
+  V.grupoId = id;
+  V.painel = null; V.versao = null; V.amigo = null; V.eventosVistos = new Set();
+  try { localStorage.setItem(LS_GRUPO(), String(id)); } catch {}
+  renderDisputa();
+  atualizar();
+}
+
+let emVoo = false;
+/** Pergunta ao servidor se o grupo mudou; se mudou, redesenha e toca o que for novo. */
+async function atualizar({ forcar = false } = {}) {
+  if (!NUVEM || emVoo) return;
+  emVoo = true;
+  try {
+    if (V.grupos == null || forcar) await carregarLista();
+    if (!V.grupoId) { V.painel = null; V.erro = null; renderDisputa(); return; }
+    const j = await api(`/grupos/${V.grupoId}${V.versao && !forcar ? `?v=${encodeURIComponent(V.versao)}` : ''}`);
+    V.vivoEm = Date.now();
+    V.erro = null;
+    if (j.igual) { marcarVivo(); return; }
+    const primeira = !V.painel;
+    V.painel = j;
+    V.versao = j.versao;
+    if (!V.amigo || !j.membros.some((m) => m.id === V.amigo)) V.amigo = j.membros.find((m) => m.id !== j.eu)?.id ?? null;
+    renderDisputa();
+    tocarEventos(j.eventos, primeira);
+    conferirTrofeu(j);
+  } catch (err) {
+    if (err.status === 404 || err.status === 403) { V.grupos = null; V.versao = null; V.painel = null; } // saiu do grupo / grupo apagado
+    V.erro = err.message;
+    renderDisputa();
+  } finally {
+    emVoo = false;
+  }
+}
+
+/** O ritmo do tempo real: 4 s com a aba à vista, 30 s fora dela, parado com o app escondido. */
+function agendar() {
+  clearTimeout(V.timer);
+  if (!NUVEM) return;
+  const ms = document.visibilityState !== 'visible' ? null : V.visivel ? 4000 : 30_000;
+  if (ms == null) return;
+  V.timer = setTimeout(async () => { await atualizar(); agendar(); }, ms);
+}
+
+function marcarVivo() {
+  const el = document.querySelector('#disputa .ds-vivo');
+  if (!el) return;
+  el.classList.remove('pulso'); void el.offsetWidth; el.classList.add('pulso');
+}
