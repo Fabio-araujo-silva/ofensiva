@@ -390,6 +390,13 @@ const servidor = http.createServer(async (req, res) => {
       const { rev, estado } = await carregarEstado();
       return responderJSON(res, 200, { rev, estado, claude: { configurada: !!(await obterChave()), modelo: MODELO } });
     }
+    if (rota === '/api/estado/rev' && req.method === 'GET') {
+      return responderJSON(res, 200, { rev: (await carregarEstado()).rev });
+    }
+    if (rota === '/api/disputa' || rota.startsWith('/api/disputa/')) {
+      // a Disputa precisa de contas (amigos): só existe na versão online
+      return responderJSON(res, 404, { erro: 'so-online', mensagem: 'A Disputa só funciona na versão online (com login).' });
+    }
     if (rota === '/api/estado' && (req.method === 'PUT' || req.method === 'POST')) {
       const corpo = await lerCorpo(req);
       if (!corpo.estado || typeof corpo.estado !== 'object') return responderJSON(res, 400, { erro: 'estado ausente' });
