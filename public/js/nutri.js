@@ -160,7 +160,11 @@ export function saldoAcumulado(e, dias) {
 export function aguaDoDia(e, dia) {
   const par = habitosDaDieta(e).agua;
   const metaMl = Number(e.nutricao?.metas?.aguaMl) || METAS_PADRAO.aguaMl;
-  if (!par) return { ml: Math.round(Number(e.nutricao?.dias?.[dia]?.shape?.ml) || 0), metaMl, par: null };
+  if (!par) {
+    // sem hábito de água: vale o que foi marcado na aba Dieta (ou o que o Shape mandou)
+    const nd = e.nutricao?.dias?.[dia];
+    return { ml: Math.round(Math.max(Number(nd?.aguaMl) || 0, Number(nd?.shape?.ml) || 0)), metaMl, par: null };
+  }
   const fator = sem(par.m.unidade) === 'ml' ? 1 : 1000;
   const ml = Math.round((Number(e.dias?.[dia]?.[par.h.id]?.[par.m.id]) || 0) * fator);
   return { ml, metaMl: Math.round(Number(par.m.meta) * fator) || metaMl, par, fator };
@@ -169,8 +173,8 @@ export function aguaDoDia(e, dia) {
 /** Creatina do dia: tomou? e há quantos dias seguidos. */
 export function creatinaDoDia(e, dia) {
   const h = habitosDaDieta(e).creatina;
-  if (!h) return { habito: null, tomou: false, seguidos: 0 };
-  const tomou = (d) => !!e.dias?.[d]?.[h.id]?.feito;
+  // sem hábito de creatina: vale a marca da aba Dieta
+  const tomou = h ? (d) => !!e.dias?.[d]?.[h.id]?.feito : (d) => !!e.nutricao?.dias?.[d]?.creatina;
   let seguidos = 0;
   for (let d = tomou(dia) ? dia : somaDias(dia, -1); tomou(d) && seguidos < 3650; d = somaDias(d, -1)) seguidos++;
   return { habito: h, tomou: tomou(dia), seguidos };
