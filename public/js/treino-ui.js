@@ -8,6 +8,7 @@ import { S, mudar, abrirModal, avisar } from './store.js';
 import { apiFetch, chaveLocal } from './nuvem.js';
 import {
   treinosDoCsv, rotinasDosTreinos, rotinaDaApi, treinoDaApi, importarTreinos, treinoDoDia, resumoSeries, volume, totalSeries,
+  rotinasDoTexto, chaveTitulo,
 } from './treino.js';
 import { habitosDaDieta } from './nutri.js';
 
@@ -16,6 +17,10 @@ const chaveHevy = () => chaveLocal('ofensiva:hevy-chave'); // a chave da API do 
 const V = { aberto: null }; // id da rotina aberta na lista (detalhes)
 
 const kgTxt = (kg) => `${fmt(kg, 1)} kg`;
+const descansoTxt = (seg) => (seg >= 60 ? `${Math.floor(seg / 60)} min${seg % 60 ? ` ${seg % 60} s` : ''}` : `${seg} s`);
+/** "6 × 8–10 · descanso 3 min" (o que vem do link do Hevy traz o descanso) */
+const detalheEx = (ex) => [resumoSeries(ex), ex.descansoSeg ? `descanso ${descansoTxt(ex.descansoSeg)}` : null].filter(Boolean).join(' · ');
+const notaEx = (ex) => (ex.nota ? h('em', { class: 'tr-nota' }, ex.nota) : null);
 const fuso = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo';
 
 // ---------------------------------------------------------------------
@@ -37,6 +42,23 @@ async function importarCsv(arquivo) {
   let r;
   mudar((e) => { r = importarTreinos(e, { treinos, rotinas }); });
   avisar(`🏋️ ${treinos.length} treinos lidos (${r?.novosTreinos ?? 0} novos) · ${rotinas.length} rotinas`, 5000);
+}
+
+/**
+ * O texto copiado da página de rotina do Hevy (o link de compartilhar, sem Pro).
+ * Rotina com o mesmo nome de uma que já existe a substitui (mantém o id: o plano da semana continua apontando pra ela).
+ */
+function importarTexto(texto) {
+  const rotinas = rotinasDoTexto(texto);
+  if (!rotinas.length) return null;
+  mudar((e) => {
+    for (const r of rotinas) {
+      const igual = e.treino.rotinas.find((x) => chaveTitulo(x.titulo) === chaveTitulo(r.titulo));
+      if (igual) Object.assign(r, { id: igual.id, vezes: igual.vezes ?? 0, ultima: igual.ultima ?? null });
+    }
+    importarTreinos(e, { rotinas });
+  });
+  return rotinas;
 }
 
 /** API do Hevy (precisa do Hevy Pro): a chave vai só no cabeçalho, o servidor não guarda. */
@@ -144,7 +166,7 @@ function cartaoDoDia(e) {
   const qtd = rotina ? rotina.exercicios.filter((_, i) => feitos[i]).length : 0;
   const total = rotina?.exercicios.length ?? 0;
   const concluido = !!td?.concluido;
-  let minutos = td?.minutos ?? 60;
+  let minutos = td?.minutos ?? rotina?.duracaoMin ?? 60; // a rotina do link do Hevy traz a duração estimada
   return h('div', { class: `card tr-dia ${concluido ? 'concluido' : ''}` },
     h('div', { class: 'tr-dia-cab' },
       h('div', null,
@@ -157,7 +179,7 @@ function cartaoDoDia(e) {
     rotina ? h('ol', { class: 'tr-exs' }, rotina.exercicios.map((ex, i) => h('li', null,
       h('button', { class: `tr-ex ${feitos[i] ? 'on' : ''}`, 'aria-pressed': String(!!feitos[i]), onClick: () => alternarExercicio(rotina, i) },
         h('span', { class: 'tr-ex-check', html: feitos[i] ? ICONES.check : '' }),
-        h('span', { class: 'tr-ex-txt' }, h('b', null, ex.titulo), h('small', null, resumoSeries(ex))))))) : null,
+        h('span', { class: 'tr-ex-txt' }, h('b', null, ex.titulo), h('small', null, detalheEx(ex)), notaEx(ex)))))) : null,
     rotina ? (concluido
       ? h('div', { class: 'tr-feito' },
           h('span', null, `✅ Treino concluído · ${td.minutos ?? 60} min`),
@@ -204,8 +226,8 @@ function cartaoRotinas(e) {
       return h('li', { class: aberto ? 'aberto' : '' },
         h('button', { class: 'tr-rot', 'aria-expanded': String(aberto), onClick: () => { V.aberto = aberto ? null : r.id; renderTreino(); } },
           h('b', null, r.titulo),
-          h('small', null, [`${r.exercicios.length} exercícios`, r.vezes ? `feita ${r.vezes}×` : null, r.ultima ? `última ${dataMedia(r.ultima)}` : null, r.fonte === 'api' ? 'rotina do Hevy' : null].filter(Boolean).join(' · '))),
-        aberto ? h('ol', { class: 'tr-rot-exs' }, r.exercicios.map((ex) => h('li', null, h('span', null, ex.titulo), h('small', null, resumoSeries(ex))))) : null,
+          h('small', null, [`${r.exercicios.length} exercícios`, r.vezes ? `feita ${r.vezes}×` : null, r.ultima ? `última ${dataMedia(r.ultima)}` : null, r.fonte === 'api' || r.fonte === 'link' ? 'rotina do Hevy' : null, r.duracaoMin ? `~${r.duracaoMin} min` : null].filter(Boolean).join(' · '))),
+        aberto ? h('ol', { class: 'tr-rot-exs' }, r.exercicios.map((ex) => h('li', null, h('span', null, ex.titulo, notaEx(ex)), h('small', null, detalheEx(ex))))) : null,
         aberto ? h('div', { class: 'tr-rot-acoes' },
           h('button', { class: 'btn-primario', onClick: () => { escolherRotina(r.id); avisar(`${r.titulo} é o treino de ${S.dia === S.hoje ? 'hoje' : dataMedia(S.dia)}`); } }, S.dia === S.hoje ? 'Treinar hoje' : 'Usar nesse dia'),
           h('button', { class: 'btn-texto btn-perigo', onClick: () => tirarRotina(r.id) }, 'tirar')) : null);
@@ -244,15 +266,26 @@ function abrirImportar() {
   let chave = localStorage.getItem(chaveHevy()) ?? '';
   let lembrar = !!chave;
   let ocupado = false;
+  let texto = '';
   const area = h('div', { class: 'tr-imp' });
   const desenhar = () => area.replaceChildren(
     h('section', { class: 'tr-imp-bloco' },
-      h('h4', null, '1. Pelo arquivo (grátis)'),
+      h('h4', null, '1. Pelo link da rotina (grátis)'),
+      h('p', { class: 'ajuda' }, 'No Hevy: abra a rotina → Compartilhar → Copiar link. Abra o link no navegador, selecione tudo (Ctrl+A ou "Selecionar tudo"), copie e cole aqui. Dá pra colar várias páginas, uma atrás da outra: vêm os exercícios, séries, repetições, descanso e anotações.'),
+      h('textarea', { class: 'tr-colar', rows: 5, value: texto, placeholder: 'Cole aqui o texto da página da rotina…', 'aria-label': 'Texto copiado da página da rotina do Hevy', 'data-campo': 'tr-colar', onInput: (ev) => (texto = ev.target.value) }),
+      h('button', { class: 'btn-primario', onClick: () => {
+        const rotinas = importarTexto(texto);
+        if (!rotinas) return avisar('Não achei exercícios aí. Copie a página inteira da rotina (com as linhas "3 séries · 10 repetições").', 6000);
+        modal.fechar();
+        avisar(`🏋️ ${rotinas.length === 1 ? `Rotina ${rotinas[0].titulo}` : `${rotinas.length} rotinas: ${rotinas.map((r) => r.titulo).join(', ')}`}`, 5000);
+      } }, 'Importar rotina')),
+    h('section', { class: 'tr-imp-bloco' },
+      h('h4', null, '2. Pelo arquivo (grátis)'),
       h('p', { class: 'ajuda' }, 'No Hevy: Perfil → ⚙ Configurações → Exportar e importar dados → Exportar treinos. Escolha o .csv aqui: as rotinas saem dos treinos que você já fez (cada título vira uma rotina).'),
       h('label', { class: 'btn-primario tr-arquivo' }, 'Escolher o CSV do Hevy',
         h('input', { type: 'file', accept: '.csv,text/csv', onChange: async (ev) => { const f = ev.target.files?.[0]; if (f) { modal.fechar(); await importarCsv(f); } } }))),
     h('section', { class: 'tr-imp-bloco' },
-      h('h4', null, '2. Pela API (Hevy Pro)'),
+      h('h4', null, '3. Pela API (Hevy Pro)'),
       h('p', { class: 'ajuda' }, 'Traz as rotinas como estão no Hevy e os últimos treinos. Pegue a chave em hevy.com/settings?developer. Ela fica só neste aparelho (se marcar lembrar) e só passa pelo servidor na hora de buscar.'),
       h('div', { class: 'linha' },
         h('input', { type: 'password', class: 'cresce', value: chave, placeholder: 'chave da API do Hevy', autocomplete: 'off', 'aria-label': 'Chave da API do Hevy', onInput: (ev) => (chave = ev.target.value.trim()) }),
