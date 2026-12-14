@@ -72,6 +72,13 @@ CREATE TABLE IF NOT EXISTS grupos (
   dono_id INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
   criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS grupo_membros (
+  grupo_id INTEGER NOT NULL REFERENCES grupos(id) ON DELETE CASCADE,
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  entrou_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (grupo_id, usuario_id)
+);
+CREATE INDEX IF NOT EXISTS grupo_membros_usuario ON grupo_membros(usuario_id);
 `;
 
 let pool = null;
