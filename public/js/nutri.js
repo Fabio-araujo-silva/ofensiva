@@ -98,3 +98,38 @@ export function consumoDoDia(e, dia) {
   const origem = d?.shape ? 'shape' : itens.length ? 'manual' : noHabito ? 'habito' : null;
   return { kcal: Math.round(Math.max(t.kcal, noHabito)), p: r1(t.p), c: r1(t.c), g: r1(t.g), itens, origem, semMacros: noHabito > t.kcal };
 }
+
+/** kcal de uma métrica de movimento: pelo `vale` do hábito (a calibragem da pessoa) ou pela fórmula. */
+function kcalMovimento(e, dia, par, formula) {
+  if (!par) return { qtd: 0, kcal: 0 };
+  const qtd = Math.max(0, Number(e.dias?.[dia]?.[par.h.id]?.[par.m.id]) || 0);
+  const porUnidade = par.h.combinar === 'soma' && Number(par.m.vale) > 0 && /kcal/i.test(par.h.total?.unidade || '') ? Number(par.m.vale) : formula;
+  return { qtd, kcal: Math.round(qtd * (porUnidade || 0)) };
+}
+
+/**
+ * Quanto o corpo gastou no dia, em parcelas: { basal, diaADia, digestao, passos, andares, treino, total, origem }.
+ * O Shape já manda o gasto pronto (origem 'shape'). Sem ele, a conta é feita aqui e
+ * precisa do corpo (peso, altura, sexo) e da data de nascimento; sem isso → null.
+ */
+export function gastoDoDia(e, dia) {
+  const shape = e.nutricao?.dias?.[dia]?.shape;
+  if (Number(shape?.gasto) > 0) return { total: Math.round(shape.gasto), origem: 'shape' };
+  const corpo = e.nutricao?.corpo;
+  const idade = idadeEm(e.perfil?.nascimento, dia);
+  if (!corpo || !corpoCompleto(corpo, idade)) return null;
+  const hs = habitosDaDieta(e);
+  const b = basal(corpo, idade);
+  const diaADia = Math.round(b * 0.1);
+  const dig = digestao(consumoDoDia(e, dia));
+  const passos = kcalMovimento(e, dia, hs.passos, kcalPorPasso(corpo));
+  const andares = kcalMovimento(e, dia, hs.andares, kcalPorAndar(corpo));
+  const td = e.treino?.dias?.[dia];
+  const feito = hs.treino && e.dias?.[dia]?.[hs.treino.id]?.feito;
+  const treino = Number(td?.kcal) > 0 ? Math.round(td.kcal) : feito || td?.concluido ? kcalDeMusculacao(corpo, Number(td?.minutos) || 60) : 0;
+  return {
+    basal: b, diaADia, digestao: dig, passos: passos.kcal, qtdPassos: passos.qtd, andares: andares.kcal, qtdAndares: andares.qtd, treino,
+    total: b + diaADia + dig + passos.kcal + andares.kcal + treino,
+    origem: 'conta',
+  };
+}
