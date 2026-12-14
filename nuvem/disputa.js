@@ -36,3 +36,25 @@ export class ErroDisputa extends Error {
     this.status = status;
   }
 }
+
+// ---------- resumo de cada pessoa ----------
+
+/**
+ * O que mudou de bom entre dois resumos do mesmo dia (vira evento ao vivo no grupo):
+ * macro que passou da meta do dia e o dia perfeito (os 3 em 100%).
+ * Sem resumo anterior nenhum (primeira vez), não anuncia nada.
+ */
+export function conquistasNovas(antes, novo) {
+  if (!antes || !novo) return [];
+  const mesmoDia = antes.hoje === novo.hoje;
+  const lim = Number(novo.limiar) || 0.7;
+  const eventos = [];
+  for (const { id } of MACROS) {
+    const n = novo.macros?.[id];
+    const a = mesmoDia ? Number(antes.macros?.[id]?.hoje) || 0 : 0;
+    if (n?.tem && n.hoje >= lim - 1e-9 && a < lim - 1e-9) eventos.push({ tipo: 'garantiu', dados: { macro: id, ofensiva: n.ofensiva } });
+  }
+  const tres = (r) => MACROS.every(({ id }) => r?.macros?.[id]?.tem && Number(r.macros[id].hoje) >= 0.999);
+  if (tres(novo) && !(mesmoDia && tres(antes))) eventos.push({ tipo: 'perfeito', dados: {} });
+  return eventos;
+}
