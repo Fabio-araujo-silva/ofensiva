@@ -19,3 +19,31 @@ export function normalizarTreino(e) {
   e.treino = t;
   return t;
 }
+
+// ---------- CSV do Hevy (Perfil → Configurações → Exportar dados) ----------
+
+/** CSV com aspas, vírgulas e quebras de linha dentro do campo → linhas de células. */
+export function lerCsv(texto) {
+  const linhas = [];
+  let linha = [], campo = '', aspas = false;
+  const t = String(texto ?? '').replace(/^\uFEFF/, '');
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (aspas) {
+      if (c === '"' && t[i + 1] === '"') { campo += '"'; i++; }
+      else if (c === '"') aspas = false;
+      else campo += c;
+    } else if (c === '"') aspas = true;
+    else if (c === ',') { linha.push(campo); campo = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && t[i + 1] === '\n') i++;
+      linha.push(campo);
+      campo = '';
+      if (linha.length > 1 || linha[0] !== '') linhas.push(linha);
+      linha = [];
+    } else campo += c;
+  }
+  linha.push(campo);
+  if (linha.length > 1 || linha[0] !== '') linhas.push(linha);
+  return linhas;
+}
