@@ -527,7 +527,7 @@ function tocarEventos(eventos, primeira) {
 function cartaoMural(p) {
   const lista = (p.eventos ?? []).slice(0, 25);
   return h('div', { class: 'card ds-mural' },
-    h('div', { class: 'dt-cab' }, h('h3', null, 'Mural'), h('span', { class: 'ds-vivo', title: 'Atualiza sozinho' }, h('i'), 'ao vivo')),
+    h('div', { class: 'dt-cab' }, h('h3', null, 'Mural'), h('span', { class: `ds-vivo ${Date.now() - V.vivoEm < 15000 ? 'on' : ''}`, title: 'Atualiza sozinho' }, h('i'), 'ao vivo')),
     lista.length ? h('ul', { class: 'ds-eventos' }, lista.map((ev) => h('li', { class: `ev-${ev.tipo}` },
       h('span', null, textoEvento(p, ev)), h('small', null, haQuanto(ev.em))))) : h('p', { class: 'ajuda' }, 'Quando alguém garantir um macro, adotar um bichinho ou cutucar alguém, aparece aqui na hora.'));
 }
