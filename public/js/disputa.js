@@ -375,7 +375,7 @@ function falar(b, texto, ms = 2600) {
 
 /** Põe na arena quem chegou, tira quem saiu e atualiza o humor/tamanho de todos (sem perder a posição). */
 function sincronizarArena(p) {
-  arena.el ??= h('div', { class: 'ar-chao', role: 'list', 'aria-label': 'Arena dos bichinhos' });
+  arena.el ??= h('div', { class: `ar-chao ${V.visivel ? '' : 'pausado'}`, role: 'list', 'aria-label': 'Arena dos bichinhos' });
   const vivos = new Set();
   for (const m of p.membros) {
     const humor = humorDe(m.resumo, p.hora);
@@ -725,6 +725,7 @@ export function iniciarDisputa() {
     new IntersectionObserver((ents) => {
       const antes = V.visivel;
       V.visivel = ents.some((x) => x.isIntersecting);
+      arena.el?.classList.toggle('pausado', !V.visivel);
       if (V.visivel && !antes) { atualizar(); agendar(); }
     }, { rootMargin: '200px 0px' }).observe(raiz);
   }
