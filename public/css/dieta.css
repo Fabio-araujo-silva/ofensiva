@@ -1,0 +1,63 @@
+/* ---------- aba Dieta ---------- */
+.dieta-vista { display: flex; flex-direction: column; max-width: 1100px; width: 100%; margin: 0 auto; }
+.dt-acoes { margin-left: auto; display: flex; gap: 4px; }
+.dt-grade { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.dt-col-a, .dt-col-b { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.dieta-vista .card { display: flex; flex-direction: column; gap: 14px; }
+.dieta-vista h3 { margin: 0; font-size: 16px; font-weight: 900; }
+.dt-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.dt-pilula { font-size: 12.5px; font-weight: 900; padding: 4px 10px; border-radius: 999px; background: var(--painel2); color: var(--suave); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dt-pilula.deficit { color: #a6dd8f; background: rgba(166, 221, 143, .12); }
+.dt-pilula.superavit { color: #ffb37a; background: rgba(255, 154, 60, .12); }
+
+/* saldo */
+.dt-saldo { --tom: var(--suave); background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--tom) 16%, transparent), transparent 60%), var(--painel); }
+.dt-saldo.deficit { --tom: #8fdc8f; }
+.dt-saldo.superavit { --tom: #ff9a3c; }
+.dt-saldo.equilibrio { --tom: #8ec5f5; }
+.dt-saldo-topo { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.dt-saldo .rotulo { font-size: 12.5px; font-weight: 900; text-transform: uppercase; letter-spacing: .06em; color: var(--tom); }
+.dt-saldo-num { font-size: clamp(34px, 7vw, 48px); font-weight: 900; letter-spacing: -.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.dt-saldo-sub { margin: 4px 0 0; color: var(--suave); font-weight: 700; max-width: 36ch; }
+.dt-resta { display: flex; flex-direction: column; align-items: flex-end; text-align: right; padding: 10px 14px; border-radius: 18px; background: var(--painel2); min-width: 120px; }
+.dt-resta b { font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--ok); }
+.dt-resta.passou b { color: var(--perigo); }
+.dt-resta span { font-size: 12.5px; font-weight: 800; color: var(--suave); }
+.dt-resta small { font-size: 11.5px; color: var(--apagado); font-weight: 700; }
+.dt-barras { display: flex; flex-direction: column; gap: 8px; }
+.dt-barra { display: grid; grid-template-columns: 62px minmax(0, 1fr) 92px; align-items: center; gap: 10px; font-weight: 800; font-size: 13px; }
+.dt-barra > span { color: var(--suave); }
+.dt-barra > b { text-align: right; font-variant-numeric: tabular-nums; }
+.dt-trilho { height: 10px; border-radius: 999px; background: var(--vazio); overflow: hidden; }
+.dt-trilho > i { display: block; height: 100%; border-radius: inherit; transition: width .8s var(--ease); }
+.dt-barra.comeu i { background: linear-gradient(90deg, #ffc857, #ff9a3c); }
+.dt-barra.gastou i { background: linear-gradient(90deg, #86d0c5, #8fdc8f); }
+.dt-barra.meta i { background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .35) 0 6px, rgba(255, 255, 255, .12) 6px 10px); }
+.dt-cta { align-self: flex-start; }
+
+/* gasto em parcelas */
+.dt-gasto-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.dt-gasto-total { font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.dt-pilha { display: flex; height: 14px; border-radius: 999px; overflow: hidden; gap: 2px; background: var(--vazio); }
+.dt-pilha > i { background: var(--c); min-width: 4px; }
+.dt-parcelas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
+.dt-parcelas li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-weight: 800; font-size: 13.5px; }
+.dt-parcelas li > i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+.dt-parcelas small { display: block; font-size: 11.5px; color: var(--apagado); font-weight: 700; }
+.dt-parcelas b { font-variant-numeric: tabular-nums; }
+
+/* macros: anéis */
+.dt-aneis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; justify-items: center; }
+.dt-anel { --c: #888; position: relative; width: 100%; max-width: 112px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.dt-anel svg { width: 100%; aspect-ratio: 1; rotate: -90deg; }
+.dt-anel circle { fill: none; stroke-width: 7; }
+.dt-anel .fundo { stroke: var(--vazio); }
+.dt-anel .cheio { stroke: var(--c); stroke-linecap: round; transition: stroke-dashoffset .9s var(--ease); }
+.dt-anel.passou .cheio { stroke: var(--perigo); }
+.dt-anel-meio { position: absolute; top: 0; left: 0; right: 0; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; }
+.dt-anel-meio b { font-size: clamp(17px, 4vw, 21px); font-weight: 900; font-variant-numeric: tabular-nums; }
+.dt-anel-meio small { font-size: 11px; color: var(--apagado); font-weight: 800; }
+.dt-anel-rot { font-size: 12.5px; font-weight: 900; color: var(--c); }
+.dt-divisao { display: flex; height: 22px; border-radius: 999px; overflow: hidden; gap: 2px; }
+.dt-divisao > i { display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--c) 75%, transparent); min-width: 28px; font-style: normal; }
+.dt-divisao span { font-size: 11px; font-weight: 900; color: #111; }
