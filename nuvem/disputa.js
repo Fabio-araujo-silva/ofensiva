@@ -170,6 +170,8 @@ export async function novoLink(c, grupoId, usuarioId) {
 
 /** Tira alguém do grupo. Se era o dono, o mais antigo herda; se ninguém sobrou, o grupo acaba. */
 async function tirar(c, g, usuarioId, tipo, autorId) {
+  // o nome vai junto no evento: depois de sair, a pessoa não está mais na lista do grupo
+  const nome = nomeCurto((await c.query('SELECT nome FROM usuarios WHERE id = $1', [usuarioId])).rows[0]?.nome);
   await c.query('DELETE FROM grupo_membros WHERE grupo_id = $1 AND usuario_id = $2', [g.id, usuarioId]);
   const resto = (await c.query('SELECT usuario_id FROM grupo_membros WHERE grupo_id = $1 ORDER BY entrou_em LIMIT 1', [g.id])).rows[0];
   if (!resto) {
@@ -177,7 +179,7 @@ async function tirar(c, g, usuarioId, tipo, autorId) {
     return { acabou: true };
   }
   if (g.dono_id === usuarioId) await c.query('UPDATE grupos SET dono_id = $2 WHERE id = $1', [g.id, resto.usuario_id]);
-  await c.query('INSERT INTO grupo_eventos (grupo_id, usuario_id, tipo, dados) VALUES ($1, $2, $3, $4)', [g.id, autorId, tipo, { quem: usuarioId }]);
+  await c.query('INSERT INTO grupo_eventos (grupo_id, usuario_id, tipo, dados) VALUES ($1, $2, $3, $4)', [g.id, autorId, tipo, { quem: usuarioId, nome }]);
   return { acabou: false };
 }
 
