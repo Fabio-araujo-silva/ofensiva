@@ -469,3 +469,62 @@ function animarInteracao(autorId, alvo, i) {
     alvo.el.classList.add(`fx-${i.id}`); setTimeout(() => alvo.el.classList.remove(`fx-${i.id}`), 1200);
   }
 }
+
+// ---------------------------------------------------------------------
+// o que acontece no grupo (mural + animações ao vivo)
+// ---------------------------------------------------------------------
+const macroNome = (id) => MACROS.find((m) => m.id === id) ?? { nome: id, emoji: '🔥' };
+
+/** O texto de um evento do mural. */
+function textoEvento(p, ev) {
+  const quem = nomeDe(p, ev.autor);
+  const d = ev.dados ?? {};
+  const i = INTERACOES.find((x) => x.id === ev.tipo);
+  if (i) {
+    const alvoNome = d.alvo === p.eu ? 'você' : d.alvo ? nomeDe(p, d.alvo) : 'todo mundo';
+    const bicho = d.bicho ? p.membros.flatMap((m) => m.bichinhos).find((b) => b.id === d.bicho) : null;
+    return `${i.emoji} ${quem} ${i.verbo} ${bicho ? `${bicho.nome} (${d.alvo === p.eu ? 'seu' : `de ${alvoNome}`})` : alvoNome}`;
+  }
+  switch (ev.tipo) {
+    case 'garantiu': return `🔥 ${quem} garantiu ${macroNome(d.macro).emoji} ${macroNome(d.macro).nome} hoje · ${d.ofensiva} ${d.ofensiva === 1 ? 'dia' : 'dias'}`;
+    case 'perfeito': return `💯 ${quem} fechou os 3 macros hoje!`;
+    case 'entrou': return `👋 ${quem} entrou no grupo`;
+    case 'saiu': return `🚪 ${quem} saiu do grupo`;
+    case 'removido': return `🚪 ${d.nome ?? 'Alguém'} foi tirado do grupo`;
+    case 'criou': return `✨ ${quem} criou o grupo`;
+    case 'adotou': return `🐾 ${quem} adotou ${d.nome ?? 'um bichinho'}`;
+    case 'trofeu': return `🏆 Troféu da semana de ${dataMedia(d.semana)}: ${(d.vencedores ?? []).map((id) => nomeDe(p, id)).join(' e ') || 'ninguém pontuou'}`;
+    default: return `${quem}: ${ev.tipo}`;
+  }
+}
+
+/** Anima o que chegou desde a última pergunta (na primeira carga só marca tudo como visto). */
+function tocarEventos(eventos, primeira) {
+  const p = V.painel;
+  const novos = (eventos ?? []).filter((ev) => !V.eventosVistos.has(ev.id)).sort((a, b) => a.id - b.id);
+  for (const ev of novos) V.eventosVistos.add(ev.id);
+  if (primeira || !p) return;
+  novos.forEach((ev, k) => setTimeout(() => {
+    const d = ev.dados ?? {};
+    const i = INTERACOES.find((x) => x.id === ev.tipo);
+    if (i && ev.autor !== p.eu) {
+      const alvo = arena.bichos.get(d.bicho) ?? [...arena.bichos.values()].find((b) => b.dono === d.alvo);
+      animarInteracao(ev.autor, alvo, i);
+      if (alvo) falar(alvo, `${nomeDe(p, ev.autor)} ${i.emoji}`);
+      if (d.alvo === p.eu) avisar(textoEvento(p, ev), 4000);
+    } else if (ev.tipo === 'garantiu' || ev.tipo === 'perfeito') {
+      for (const b of arena.bichos.values()) if (b.dono === ev.autor) { estourar(b, ev.tipo === 'perfeito' ? '💯' : macroNome(d.macro).emoji, 3); b.el.classList.add('fx-festa'); setTimeout(() => b.el.classList.remove('fx-festa'), 1200); }
+      if (ev.autor !== p.eu) avisar(textoEvento(p, ev), 4000);
+    } else if (ev.tipo === 'entrou' || ev.tipo === 'adotou') {
+      if (ev.autor !== p.eu) avisar(textoEvento(p, ev), 4000);
+    }
+  }, k * 700));
+}
+
+function cartaoMural(p) {
+  const lista = (p.eventos ?? []).slice(0, 25);
+  return h('div', { class: 'card ds-mural' },
+    h('div', { class: 'dt-cab' }, h('h3', null, 'Mural'), h('span', { class: 'ds-vivo', title: 'Atualiza sozinho' }, h('i'), 'ao vivo')),
+    lista.length ? h('ul', { class: 'ds-eventos' }, lista.map((ev) => h('li', { class: `ev-${ev.tipo}` },
+      h('span', null, textoEvento(p, ev)), h('small', null, haQuanto(ev.em))))) : h('p', { class: 'ajuda' }, 'Quando alguém garantir um macro, adotar um bichinho ou cutucar alguém, aparece aqui na hora.'));
+}
