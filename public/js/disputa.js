@@ -174,3 +174,48 @@ export async function conferirConvite() {
 }
 
 const irParaDisputa = () => setTimeout(() => document.getElementById('disputa')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+
+/** Ajustes do grupo: nome (dono), link novo (dono), tirar alguém (dono) e sair. */
+function abrirAjustesGrupo(p) {
+  const souDono = p.grupo.dono === p.eu;
+  let nome = p.grupo.nome;
+  const area = h('div', { class: 'ds-ajustes' },
+    souDono ? h('div', { class: 'campo' }, h('label', null, 'Nome do grupo'),
+      h('div', { class: 'linha' },
+        h('input', { type: 'text', class: 'cresce', value: nome, maxlength: '40', onInput: (ev) => (nome = ev.target.value) }),
+        h('button', { class: 'btn-primario', onClick: async () => {
+          try { await api(`/grupos/${p.grupo.id}`, { metodo: 'PATCH', corpo: { nome } }); modal.fechar(); avisar('Nome trocado'); atualizar({ forcar: true }); } catch (err) { avisar(err.message); }
+        } }, 'Salvar'))) : h('p', { class: 'ajuda' }, `Quem manda no grupo: ${p.membros.find((m) => m.id === p.grupo.dono)?.nome ?? '—'}.`),
+    h('div', { class: 'campo' }, h('span', { class: 'rot' }, 'Link de convite'),
+      h('div', { class: 'ds-link' }, h('code', null, linkDe(p.grupo.codigo))),
+      h('div', { class: 'linha' },
+        h('button', { class: 'btn-secundario', onClick: () => copiarLink(p.grupo.codigo, p.grupo.nome) }, 'Copiar / compartilhar'),
+        souDono ? botaoConfirmar('Trocar o link', 'O link antigo para de valer. Trocar?', async () => {
+          try { await api(`/grupos/${p.grupo.id}/link`, { metodo: 'POST' }); modal.fechar(); avisar('Link novo pronto (o antigo não vale mais)'); atualizar({ forcar: true }); } catch (err) { avisar(err.message); }
+        }, 'btn-texto') : null)),
+    h('div', { class: 'campo' }, h('span', { class: 'rot' }, `Pessoas (${p.membros.length})`),
+      h('ul', { class: 'ds-pessoas' }, p.membros.map((m) => h('li', null,
+        rosto(m), h('span', null, m.nome, m.id === p.grupo.dono ? ' 👑' : '', m.id === p.eu ? ' (você)' : ''),
+        souDono && m.id !== p.eu ? botaoConfirmar('tirar', `Tirar ${m.nome}?`, async () => {
+          try { await api(`/grupos/${p.grupo.id}/membros/${m.id}`, { metodo: 'DELETE' }); avisar(`${m.nome} saiu do grupo`); modal.fechar(); atualizar({ forcar: true }); } catch (err) { avisar(err.message); }
+        }, 'btn-texto btn-perigo') : null)))),
+    h('div', { class: 'ds-sair' }, botaoConfirmar('Sair do grupo', souDono && p.membros.length > 1 ? 'Sair? A coroa passa pra quem entrou primeiro.' : p.membros.length === 1 ? 'Sair? O grupo é apagado.' : 'Sair do grupo?', async () => {
+      try {
+        await api(`/grupos/${p.grupo.id}/sair`, { metodo: 'POST' });
+        modal.fechar();
+        V.grupoId = null; V.painel = null; V.versao = null;
+        await atualizar({ forcar: true });
+        avisar('Você saiu do grupo');
+      } catch (err) { avisar(err.message); }
+    })));
+  const modal = abrirModal(p.grupo.nome, area);
+}
+
+/** Criar mais um grupo (já tem algum). */
+function abrirNovoGrupo() {
+  let nome = '';
+  const area = h('div', { class: 'ds-ajustes' },
+    h('div', { class: 'campo' }, h('label', null, 'Nome do grupo'), h('input', { type: 'text', maxlength: '40', placeholder: 'ex.: Os Imparáveis', onInput: (ev) => (nome = ev.target.value), onKeydown: (ev) => { if (ev.key === 'Enter') ok(); } })));
+  const ok = () => { modal.fechar(); criarGrupo(nome); };
+  const modal = abrirModal('Novo grupo', area, { pe: [h('button', { class: 'btn-secundario', onClick: () => modal.fechar() }, 'Cancelar'), h('button', { class: 'btn-primario', onClick: ok }, 'Criar')] });
+}
