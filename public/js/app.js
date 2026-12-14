@@ -8,7 +8,7 @@ import {
   ehSoma, parcela, totalSoma, metricaTotal, itensNoDia,
 } from './habitos.js';
 import { S, carregar, definirRender, render, mudar, avisar, temPendencia } from './store.js';
-import { registrarEntrada, SemLogin, telaEntrar } from './nuvem.js';
+import { registrarEntrada, SemLogin, telaEntrar, apiFetch } from './nuvem.js';
 import { proverbioDoDia } from './proverbios.js';
 import { horoscopoDoDia, leituraOffline } from './horoscopo.js';
 import { renderSemana, rolarSemanais } from './semana.js';
@@ -1078,6 +1078,18 @@ async function iniciar() {
 
   setInterval(verificarDia, 30_000);
   setInterval(() => { if (document.visibilityState === 'visible') reagir('parado'); }, 50 * 60_000);
+  // tempo real: se outro aparelho (ou o Shape) gravou, a revisão muda e o app se atualiza sozinho
+  setInterval(async () => {
+    if (document.visibilityState !== 'visible' || temPendencia()) return;
+    try {
+      const r = await apiFetch('/api/estado/rev', { cache: 'no-store' });
+      if (!r.ok) return;
+      const { rev } = await r.json();
+      if (rev == null || rev === S.rev || temPendencia()) return;
+      await carregar();
+      rolarTodos(S.estado, S.hoje); rolarSemanais(S.estado, S.hoje); render();
+    } catch {}
+  }, 15_000);
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState !== 'visible') return;
     verificarDia();
