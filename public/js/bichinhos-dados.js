@@ -71,3 +71,14 @@ export function humorDe(resumo, hora = 12) {
   if (media > 0) return 'cansado';
   return hora < 12 ? 'sonolento' : 'triste';
 }
+
+/** Confere um bichinho que chegou do navegador e devolve só o que vale (ou null). */
+export function bichinhoValido(b) {
+  const nome = String(b?.nome ?? '').replace(/\s+/g, ' ').trim().slice(0, 20);
+  if (!nome) return null;
+  if (!ESPECIES.some((x) => x.id === b?.especie)) return null;
+  const cor = CORES.includes(b?.cor) ? b.cor : null;
+  if (!cor) return null;
+  const acessorio = ACESSORIOS.some((x) => x.id === b?.acessorio) ? b.acessorio : 'nenhum';
+  return { especie: b.especie, nome, cor, acessorio };
+}
