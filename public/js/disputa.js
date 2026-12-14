@@ -489,7 +489,7 @@ function textoEvento(p, ev) {
     case 'garantiu': return `🔥 ${quem} garantiu ${macroNome(d.macro).emoji} ${macroNome(d.macro).nome} hoje · ${d.ofensiva} ${d.ofensiva === 1 ? 'dia' : 'dias'}`;
     case 'perfeito': return `💯 ${quem} fechou os 3 macros hoje!`;
     case 'entrou': return `👋 ${quem} entrou no grupo`;
-    case 'saiu': return `🚪 ${quem} saiu do grupo`;
+    case 'saiu': return `🚪 ${d.nome ?? quem} saiu do grupo`;
     case 'removido': return `🚪 ${d.nome ?? 'Alguém'} foi tirado do grupo`;
     case 'criou': return `✨ ${quem} criou o grupo`;
     case 'adotou': return `🐾 ${quem} adotou ${d.nome ?? 'um bichinho'}`;
