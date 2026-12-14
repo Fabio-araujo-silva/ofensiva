@@ -33,6 +33,13 @@ export function lerPedido(corpo) {
     const v = numero(corpo[campo], max);
     if (v != null) totais[campo] = v;
   }
+  // a dieta do dia por inteiro (aba Dieta): macros em gramas, o gasto e a meta de kcal
+  const dieta = {};
+  for (const [campo, max] of [['p', 3000], ['c', 5000], ['g', 3000], ['gasto', 20000], ['meta', 20000]]) {
+    const v = numero(corpo.macros?.[campo] ?? corpo[campo], max);
+    if (v != null) dieta[campo] = v;
+  }
+  if (Object.keys(dieta).length) totais.dieta = dieta;
   if (corpo.treino && typeof corpo.treino === 'object') {
     totais.treino = {
       feito: corpo.treino.feito === true,
