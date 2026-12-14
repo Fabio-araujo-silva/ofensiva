@@ -437,7 +437,8 @@ function abrirMenuBicho(p, b) {
   if (!p || !b) return;
   const meu = b.dono === p.eu;
   const opcoes = INTERACOES.filter((i) => !meu || i.id === 'carinho' || i.id === 'festa');
-  const menu = h('div', { class: 'ar-menu', role: 'menu', style: { left: `${b.x}%`, top: `${b.y}%` }, onClick: (ev) => ev.stopPropagation() },
+  // perto do teto o menu abre pra baixo; perto das laterais ele encosta pra dentro
+  const menu = h('div', { class: `ar-menu ${b.y < 55 ? 'abaixo' : ''}`, role: 'menu', style: { left: `${Math.max(22, Math.min(78, b.x))}%`, top: `${b.y}%` }, onClick: (ev) => ev.stopPropagation() },
     h('div', { class: 'ar-menu-tit' }, h('b', null, b.nome), h('small', null, `${meu ? 'seu' : `de ${b.donoNome}`} · ${HUMORES[b.humor].emoji} ${HUMORES[b.humor].frase}`)),
     h('div', { class: 'ar-menu-ops' }, opcoes.map((i) => h('button', { role: 'menuitem', onClick: () => { fecharMenu(); interagir(p, b, i); } }, h('span', null, i.emoji), i.nome))));
   arena.el.append(menu);
