@@ -326,6 +326,13 @@ export async function tratar(req, res) {
       return json(res, 200, { ok: true });
     }
 
+    if (rota === '/api/estado/rev' && req.method === 'GET') {
+      // pergunta barata do tempo real: o Shape ou outro aparelho gravou desde a última vez?
+      const p = await banco();
+      const e = (await p.query('SELECT e.rev FROM estados e JOIN usuarios u ON u.id = e.usuario_id WHERE u.sub = $1', [t.sub])).rows[0];
+      return json(res, 200, { rev: e?.rev ?? 0 });
+    }
+
     if (rota === '/api/estado' && req.method === 'GET') {
       const p = await banco();
       const u = await transacao((c) => pessoaDoToken(c, t));
