@@ -12,3 +12,11 @@ export const MACROS = [
 ];
 export const IDS_MACROS = MACROS.map((m) => m.id);
 export const macroPorId = (id) => MACROS.find((m) => m.id === id) ?? null;
+
+const sem = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+const PISTAS = {
+  treino: /academ|trein|muscul|gym|cardio|corr(i|e)|passo|caminh|bike|pedal|nata|yoga|alonga|esporte|futebol|luta|crossfit|escada|flex(ao|oes)|abdomin|malha|pilates/,
+  dieta: /diet|calor|kcal|comid|aliment|agua|hidrat|creatin|whey|prote|suplem|refei|jejum|fruta|verdura|legume|doce|acucar|refri|marmita|nutri/,
+  estudo: /estud|chin|ingl|espanh|frances|japon|alema|idioma|leitur|\bler\b|livro|anki|hsk|curso|aula|facul|prova|revis|matemat|fisica|quimic|program|pomodoro|redac|vestibul|concurso|licao|exercicios de/,
+};
