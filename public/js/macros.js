@@ -35,3 +35,16 @@ export function macroSugerido(h) {
   if (unidades.some((u) => /pag|cap|palavra|questo|exerc/.test(u))) return 'estudo';
   return null;
 }
+
+/**
+ * O macro do hábito: o escolhido no editor (`h.macro`), ou o sugerido pelo nome
+ * enquanto a pessoa não escolheu. `h.macro === 'fora'` = fica fora dos macros.
+ */
+export function macroDe(h) {
+  if (IDS_MACROS.includes(h?.macro)) return h.macro;
+  if (h?.macro === 'fora') return null;
+  return macroSugerido(h);
+}
+
+/** Os hábitos ativos de um macro. */
+export const habitosDoMacro = (e, macro) => ativos(e).filter((h) => macroDe(h) === macro);
