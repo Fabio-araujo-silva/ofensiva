@@ -27,3 +27,22 @@ function colunaMacro(m, info, { passado }) {
       h('b', null, info.tem ? pct(info.hoje) : '—'),
       h('span', null, info.garantido ? '🔥 garantido' : info.tem ? `recorde ${info.recorde}` : 'sem hábitos')));
 }
+
+/** A frase que compara os macros: quem puxa o dia e quem está segurando. */
+export function fraseComparacao(painel, quando = 'hoje') {
+  const c = compararMacros(painel);
+  if (!c.lider) return 'Escolha o macro de cada hábito pra acender as 3 chamas.';
+  if (c.ordem.length === 1) return `Só ${macroPorId(c.lider.id).nome} tem hábitos por enquanto.`;
+  const l = macroPorId(c.lider.id), t = macroPorId(c.lanterna.id);
+  if (c.diferenca < 0.05) return c.lider.p >= 0.999 ? `Os três fechados ${quando} 🔥` : `Os três empatados em ${pct(c.lider.p)} ${quando}: tudo equilibrado.`;
+  return `${l.emoji} ${l.nome} puxa ${quando} (${pct(c.lider.p)}) e ${t.emoji} ${t.nome} segura (${pct(c.lanterna.p)}): ${Math.round(c.diferenca * 100)} pontos de diferença.`;
+}
+
+/** As 3 barras lado a lado, em % (a comparação entre os macros). */
+function duelo(painel) {
+  return h('div', { class: 'duelo', role: 'img', 'aria-label': MACROS.map((m) => `${m.nome} ${pct(painel[m.id].hoje)}`).join(', ') },
+    MACROS.map((m) => h('div', { class: `duelo-col ${painel[m.id].tem ? '' : 'sem'}`, style: { '--c': m.cor, '--p': Math.min(1, painel[m.id].hoje).toFixed(3) } },
+      h('span', { class: 'duelo-pct' }, painel[m.id].tem ? pct(painel[m.id].hoje) : '–'),
+      h('div', { class: 'duelo-tubo' }, h('i')),
+      h('span', { class: 'duelo-em' }, m.emoji))));
+}
