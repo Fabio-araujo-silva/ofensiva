@@ -11,6 +11,7 @@ import {
   rotinasDoTexto, chaveTitulo,
 } from './treino.js';
 import { habitosDaDieta, habitosDoTreino } from './nutri.js';
+import { ofensivaHabito, recordeHabito } from './habitos.js';
 
 const NOMES_DIA = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 const chaveHevy = () => chaveLocal('ofensiva:hevy-chave'); // a chave da API do Hevy fica só neste aparelho (e por conta)
@@ -145,49 +146,102 @@ function planejar(dow, valor) {
 // ---------------------------------------------------------------------
 
 /** O treino do dia: rotina escolhida (ou do plano), os exercícios pra marcar e o concluir. */
+/**
+ * Marca o hábito da academia no dia aberto sem passar por uma rotina:
+ * 'feito', 'descanso' (não quebra a ofensiva) ou null (desfaz).
+ */
+function marcarAcademia(estado) {
+  mudar((e) => {
+    const hab = habitosDaDieta(e).treino;
+    if (!hab) return;
+    const d = (e.dias[S.dia] ??= {});
+    if (estado === 'feito') d[hab.id] = { ...(d[hab.id] ?? {}), feito: true, descanso: false };
+    else if (estado === 'descanso') d[hab.id] = { feito: false, tag: '', descanso: true };
+    else delete d[hab.id];
+    if (!Object.keys(d).length) delete e.dias[S.dia];
+  });
+}
+
+/**
+ * O treino do dia, num cartão só: a rotina com os exercícios e o "Concluir treino", e também
+ * o que era do cartão do hábito da academia (a ofensiva, marcar feito sem rotina e o descanso).
+ */
 function cartaoDoDia(e) {
-  const { rotina, td, doPlano, descanso } = treinoDoDia(e, S.dia);
+  const { rotina, td, doPlano, descanso: descansoDoPlano } = treinoDoDia(e, S.dia);
   const rotinas = e.treino.rotinas;
   const passado = S.dia !== S.hoje;
-  const seletor = h('select', {
+  const hab = habitosDaDieta(e).treino; // o hábito da academia: é ele que guarda a ofensiva do treino
+  const v = hab ? e.dias[S.dia]?.[hab.id] : null;
+  const descansou = !!v?.descanso && !v?.feito;
+  const concluido = !!td?.concluido;
+  const feitoSemRotina = !!v?.feito && !concluido;
+  const seq = hab ? ofensivaHabito(e, hab, S.hoje) : 0;
+  const rec = hab ? recordeHabito(e, hab, S.hoje) : 0;
+
+  const seletor = rotinas.length ? h('select', {
     class: 'tr-sel', 'aria-label': 'Treino do dia',
     onChange: (ev) => escolherRotina(ev.target.value || null),
   },
-    h('option', { value: '', selected: !td?.rotinaId }, doPlano ? `Do plano: ${rotina.titulo}` : descanso ? 'Descanso (do plano)' : 'Escolha o treino…'),
-    rotinas.map((r) => h('option', { value: r.id, selected: td?.rotinaId === r.id }, r.titulo)));
+    h('option', { value: '', selected: !td?.rotinaId }, doPlano ? `Do plano: ${rotina.titulo}` : descansoDoPlano ? 'Descanso (do plano)' : 'Escolha o treino…'),
+    rotinas.map((r) => h('option', { value: r.id, selected: td?.rotinaId === r.id }, r.titulo))) : null;
 
-  if (!rotinas.length) {
-    return h('div', { class: 'card tr-dia vazio' },
-      h('h3', null, passado ? `Treino de ${dataMedia(S.dia)}` : 'Treino de hoje'),
-      h('p', null, 'Importe suas rotinas do Hevy pra escolher o treino do dia e ir marcando os exercícios.'),
-      h('button', { class: 'btn-primario', onClick: abrirImportar }, 'Importar do Hevy'));
-  }
+  const titulo = descansou ? '😴 Dia de descanso'
+    : rotina ? rotina.titulo
+      : feitoSemRotina ? '✅ Treino feito'
+        : descansoDoPlano ? '😴 Descanso (do plano)'
+          : rotinas.length ? 'Nenhum treino escolhido' : 'Treino';
+
   const feitos = td?.feitos ?? {};
   const qtd = rotina ? rotina.exercicios.filter((_, i) => feitos[i]).length : 0;
   const total = rotina?.exercicios.length ?? 0;
-  const concluido = !!td?.concluido;
   let minutos = td?.minutos ?? rotina?.duracaoMin ?? 60; // a rotina do link do Hevy traz a duração estimada
-  return h('div', { class: `card tr-dia ${concluido ? 'concluido' : ''}` },
+
+  // o rodapé: concluir a rotina, ou marcar direto (feito / descanso), ou o que já foi marcado
+  let rodape = null;
+  if (descansou) {
+    rodape = h('div', { class: 'tr-feito descanso' },
+      h('span', null, 'Descanso marcado: a ofensiva do treino segue.'),
+      h('button', { class: 'btn-texto', onClick: () => marcarAcademia(null) }, 'desfazer'));
+  } else if (concluido) {
+    rodape = h('div', { class: 'tr-feito' },
+      h('span', null, `✅ Treino concluído · ${td.minutos ?? 60} min`),
+      h('button', { class: 'btn-texto', onClick: desfazerConcluido }, 'desfazer'),
+      rotina ? h('button', { class: 'btn-secundario', onClick: () => compartilharGymRats(e, rotina, td) }, 'Check-in pro GymRats') : null);
+  } else if (rotina) {
+    rodape = h('div', { class: 'tr-concluir' },
+      hab ? h('button', { class: 'btn-texto', title: 'Dia de descanso não quebra a ofensiva', onClick: () => marcarAcademia('descanso') }, '😴 hoje é descanso') : null,
+      h('label', { class: 'tr-min' }, h('input', { type: 'number', min: '5', max: '300', step: '5', value: String(minutos), 'aria-label': 'minutos de treino', 'data-campo': 'tr-min', onInput: (ev) => (minutos = Number(ev.target.value)) }), ' min'),
+      h('button', { class: 'btn-primario', onClick: () => { concluir(rotina, minutos); avisar(`💪 ${rotina.titulo} concluído!`); } }, 'Concluir treino'));
+  } else if (feitoSemRotina) {
+    rodape = h('div', { class: 'tr-feito' },
+      h('span', null, `✅ Feito${v.tag ? ` · ${v.tag}` : ''}`),
+      h('button', { class: 'btn-texto', onClick: () => marcarAcademia(null) }, 'desfazer'));
+  } else if (hab) {
+    rodape = h('div', { class: 'tr-dia-acoes' },
+      descansoDoPlano
+        ? [h('button', { class: 'btn-primario', onClick: () => marcarAcademia('descanso') }, '😴 Confirmar descanso'),
+          h('button', { class: 'btn-secundario', onClick: () => marcarAcademia('feito') }, 'Treinei mesmo assim')]
+        : [h('button', { class: 'btn-primario', onClick: () => marcarAcademia('feito') }, 'Marcar como feito'),
+          h('button', { class: 'btn-secundario', title: 'Dia de descanso não quebra a ofensiva', onClick: () => marcarAcademia('descanso') }, '😴 Descanso')]);
+  }
+
+  return h('div', { class: `card tr-dia ${concluido || feitoSemRotina ? 'concluido' : ''} ${descansou ? 'descanso' : ''}` },
     h('div', { class: 'tr-dia-cab' },
       h('div', null,
-        h('div', { class: 'rotulo' }, passado ? dataMedia(S.dia) : 'Treino de hoje'),
-        h('h3', { class: 'tr-dia-tit' }, rotina ? rotina.titulo : descanso ? '😴 Descanso' : 'Nenhum treino escolhido')),
-      seletor),
-    rotina ? h('div', { class: 'tr-prog' },
+        h('div', { class: 'rotulo' }, passado ? dataMedia(S.dia) : 'Treino de hoje',
+          hab ? h('span', { class: 'tr-seq', title: `Recorde: ${rec} ${rec === 1 ? 'dia' : 'dias'}` }, `🔥 ${seq} ${seq === 1 ? 'dia' : 'dias'}`) : null),
+        h('h3', { class: 'tr-dia-tit' }, titulo)),
+      descansou ? null : seletor),
+    !rotinas.length ? h('p', { class: 'tr-dia-ajuda' }, 'Importe suas rotinas do Hevy pra escolher o treino do dia e ir marcando os exercícios — ou marque direto aqui.') : null,
+    rotina && !descansou ? h('div', { class: 'tr-prog' },
       h('div', { class: 'tr-prog-barra' }, h('i', { style: { width: `${total ? (qtd / total) * 100 : 0}%` } })),
       h('span', null, `${qtd}/${total} exercícios · ${totalSeries(rotina.exercicios)} séries`)) : null,
-    rotina ? h('ol', { class: 'tr-exs' }, rotina.exercicios.map((ex, i) => h('li', null,
+    rotina && !descansou ? h('ol', { class: 'tr-exs' }, rotina.exercicios.map((ex, i) => h('li', null,
       h('button', { class: `tr-ex ${feitos[i] ? 'on' : ''}`, 'aria-pressed': String(!!feitos[i]), onClick: () => alternarExercicio(rotina, i) },
         h('span', { class: 'tr-ex-check', html: feitos[i] ? ICONES.check : '' }),
         h('span', { class: 'tr-ex-txt' }, h('b', null, ex.titulo), h('small', null, detalheEx(ex)), notaEx(ex)))))) : null,
-    rotina ? (concluido
-      ? h('div', { class: 'tr-feito' },
-          h('span', null, `✅ Treino concluído · ${td.minutos ?? 60} min`),
-          h('button', { class: 'btn-texto', onClick: desfazerConcluido }, 'desfazer'),
-          h('button', { class: 'btn-secundario', onClick: () => compartilharGymRats(e, rotina, td) }, 'Check-in pro GymRats'))
-      : h('div', { class: 'tr-concluir' },
-          h('label', { class: 'tr-min' }, h('input', { type: 'number', min: '5', max: '300', step: '5', value: String(minutos), 'aria-label': 'minutos de treino', 'data-campo': 'tr-min', onInput: (ev) => (minutos = Number(ev.target.value)) }), ' min'),
-          h('button', { class: 'btn-primario', onClick: () => { concluir(rotina, minutos); avisar(`💪 ${rotina.titulo} concluído!`); } }, 'Concluir treino'))) : null);
+    rodape,
+    !rotinas.length ? h('button', { class: 'btn-secundario tr-importar', onClick: abrirImportar }, 'Importar do Hevy') : null);
 }
 
 /** O plano da semana: em cada dia, uma rotina, descanso ou nada. */
@@ -392,7 +446,7 @@ export function renderTreino() {
       h('h2', { class: 'secao' }, 'Treino'),
       h('span', { class: 'nota-dia' }, passado ? dataMedia(S.dia) : rotina ? `hoje: ${rotina.titulo}` : 'hoje')),
     h('div', { class: 'tr-grade' },
-      // a academia e o cardio moram aqui (saíram da lista de Hábitos), com o próprio cartão de cada um
-      h('div', { class: 'tr-col-a' }, ...habitosDoTreino(e).map((x) => cartaoHabito(x)), cartaoDoDia(e), cartaoPlano(e)),
+      // a academia vive dentro do cartão do treino do dia (sem cartão próprio); o cardio tem o dele
+      h('div', { class: 'tr-col-a' }, cartaoDoDia(e), ...habitosDoTreino(e).filter((x) => x.id !== habitosDaDieta(e).treino?.id).map((x) => cartaoHabito(x)), cartaoPlano(e)),
       h('div', { class: 'tr-col-b' }, cartaoRotinas(e), cartaoHistorico(e)))));
 }

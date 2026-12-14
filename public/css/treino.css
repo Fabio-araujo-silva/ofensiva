@@ -10,8 +10,12 @@
 /* treino do dia */
 .tr-dia { background: radial-gradient(120% 80% at 100% 0%, rgba(255, 138, 101, .14), transparent 60%), var(--painel); }
 .tr-dia.concluido { background: radial-gradient(120% 80% at 100% 0%, rgba(143, 220, 143, .16), transparent 60%), var(--painel); }
-.tr-dia.vazio p { margin: 0; color: var(--suave); font-weight: 700; }
-.tr-dia.vazio .btn-primario { align-self: flex-start; }
+.tr-dia.descanso { background: radial-gradient(120% 80% at 100% 0%, rgba(142, 197, 245, .14), transparent 60%), var(--painel); }
+.tr-dia-ajuda { margin: 0; color: var(--suave); font-weight: 700; }
+.tr-importar { align-self: flex-start; }
+.tr-seq { margin-left: 10px; padding: 2px 8px; border-radius: 999px; background: var(--painel2); color: var(--texto); letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+.tr-dia-acoes { display: flex; gap: 10px; flex-wrap: wrap; }
+.tr-feito.descanso > span { color: #8ec5f5; }
 .tr-dia-cab { display: flex; justify-content: space-between; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
 .tr-dia .rotulo { font-size: 12.5px; font-weight: 900; text-transform: uppercase; letter-spacing: .06em; color: #ff8a65; }
 .tr-dia-tit { font-size: clamp(22px, 4.5vw, 28px) !important; letter-spacing: -.02em; }
