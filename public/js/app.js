@@ -73,9 +73,18 @@ function detectarConquistas() {
   const geral = okGeral(nd, limiar());
   const dias = ofensivaGeral(e, d, limiar());
   const aberto = { dia: S.dia, ok: okGeral(notaDia(e, S.dia), limiar()) };
+  const pm = painelMacros(e, d, d, limiar());
+  const macrosOk = new Set(MACROS.filter((m) => pm[m.id].garantido).map((m) => m.id));
   const antes = foto;
-  foto = { dia: d, completos, geral, perfeito: nd.perfeito, dias, aberto };
+  foto = { dia: d, completos, geral, perfeito: nd.perfeito, dias, aberto, macrosOk };
   if (!antes || antes.dia !== d) return;
+  // um macro passou da meta do dia: a chama dele acende (com confete saindo da coluna dele)
+  for (const m of MACROS.filter((x) => macrosOk.has(x.id) && !antes.macrosOk?.has(x.id))) {
+    if (e.perfil.som !== false) som('ofensiva');
+    avisar(`🔥 ${m.nome} garantido hoje · ${pm[m.id].ofensiva} ${pm[m.id].ofensiva === 1 ? 'dia' : 'dias'} seguidos`, 4500);
+    const col = document.querySelector(`#ofensiva .macro[href="${{ estudo: '#materias', treino: '#treino', dieta: '#dieta' }[m.id]}"]`)?.getBoundingClientRect();
+    if (col && col.width) confete(col.left + col.width / 2, col.top + 30, [m.cor, '#ffffff', '#ffc857'], 60);
+  }
   // a chama cresceu sem ser por hoje: um dia passado foi corrigido
   if (dias > antes.dias && geral === antes.geral) {
     if (e.perfil.som !== false) som('ofensiva');
