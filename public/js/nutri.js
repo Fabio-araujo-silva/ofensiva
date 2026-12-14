@@ -38,3 +38,21 @@ export const corpoCompleto = (corpo, idade) => corpo?.pesoKg > 0 && corpo?.altur
 
 /** Basal em 24 h — Mifflin-St Jeor (1990). */
 export const basal = ({ sexo, pesoKg, alturaCm }, idade) => Math.round(10 * pesoKg + 6.25 * alturaCm - 5 * idade + (sexo === 'f' ? -161 : 5));
+
+/** Fração de cada macro que vira calor na digestão (proteína custa caro pra digerir). */
+export const EFEITO_TERMICO = { p: 0.25, c: 0.08, g: 0.03 };
+
+/** kcal gastas digerindo o que entrou. O que veio só em kcal (sem macros) entra pela média de 10%. */
+export function digestao({ kcal = 0, p = 0, c = 0, g = 0 } = {}) {
+  const dosMacros = p * 4 * EFEITO_TERMICO.p + c * 4 * EFEITO_TERMICO.c + g * 9 * EFEITO_TERMICO.g;
+  return Math.round(dosMacros + Math.max(0, kcal - (p * 4 + c * 4 + g * 9)) * 0.1);
+}
+
+/** kcal líquidas por passo: ~0,5 kcal por kg por km, com o passo de ~41,5% da altura. */
+export const kcalPorPasso = ({ pesoKg, alturaCm, sexo }) => (0.5 * pesoKg * (alturaCm / 100) * (sexo === 'f' ? 0.413 : 0.415)) / 1000;
+
+/** kcal por andar subido (~3 m), com 25% de eficiência muscular. */
+export const kcalPorAndar = ({ pesoKg }) => (pesoKg * 9.81 * 3) / 4184 / 0.25;
+
+/** Musculação: ~2,5 kcal por kg por hora além do repouso (MET ~3,5). */
+export const kcalDeMusculacao = ({ pesoKg }, minutos) => Math.round(2.5 * pesoKg * (minutos / 60));
