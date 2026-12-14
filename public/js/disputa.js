@@ -275,3 +275,56 @@ function cartaoPlacar(p) {
       ? h('p', { class: 'ajuda' }, placar.filter((l) => l.posicao === 1).length > 1 ? 'Empate no topo: se ficar assim, o troféu é dividido.' : `${lider.id === p.eu ? 'Você está' : `${lider.nome} está`} na frente com ${pct(lider.media)}. Conta: média do % de Estudo, Treino e Dieta em cada dia da semana (dia sem registro = 0).`)
       : h('p', { class: 'ajuda' }, placar.length < 2 ? 'Chame alguém pelo link pra disputa começar.' : 'Ninguém pontuou ainda nesta semana.'));
 }
+
+// ---------------------------------------------------------------------
+// você × amigo
+// ---------------------------------------------------------------------
+
+/** O resumo curto do dia de alguém: kcal × meta, treino e estudo. */
+function resumoDoDia(r) {
+  const d = r?.dia ?? {};
+  const partes = [];
+  if (d.dieta?.kcal) partes.push(`🥗 ${fmt(d.dieta.kcal, 0)}${d.dieta.meta ? `/${fmt(d.dieta.meta, 0)}` : ''} kcal${d.dieta.tipo === 'deficit' ? ' · déficit' : d.dieta.tipo === 'superavit' ? ' · superávit' : ''}`);
+  if (d.dieta?.aguaMl) partes.push(`💧 ${fmt(d.dieta.aguaMl / 1000, 1)} L`);
+  if (d.dieta?.creatina) partes.push('💊 creatina');
+  if (d.treino?.feito) partes.push(`🏋️ ${d.treino.nome || 'treinou'}`);
+  else if (d.treino?.descanso) partes.push('😴 descanso');
+  else if (d.treino?.nome) partes.push(`🏋️ hoje: ${d.treino.nome}`);
+  if (d.estudo?.min) partes.push(`📚 ${d.estudo.min >= 60 ? `${fmt(d.estudo.min / 60, 1)} h` : `${d.estudo.min} min`} de estudo`);
+  return partes;
+}
+
+function cartaoVersus(p) {
+  const eu = p.membros.find((m) => m.id === p.eu);
+  const outros = p.membros.filter((m) => m.id !== p.eu);
+  if (!eu || !outros.length) return null;
+  const amigo = outros.find((m) => m.id === V.amigo) ?? outros[0];
+  const seg = inicioSemana(p.hoje);
+  const dias = diasDaSemana(seg, p.hoje);
+  const semana = (r, id) => { const m = macroOf(r, id); return m.tem ? dias.reduce((s, d) => s + (Number(m.dias?.[d]) || 0), 0) / dias.length : 0; };
+  const lado = (m, cls) => h('div', { class: `vs-lado ${cls}` }, rosto(m, corDe(p, m.id)), h('b', null, m.id === p.eu ? 'Você' : m.nome),
+    h('span', { class: 'vs-humor' }, HUMORES[humorDe(m.resumo, p.hora)].emoji, ' ', HUMORES[humorDe(m.resumo, p.hora)].frase));
+  return h('div', { class: 'card ds-versus' },
+    h('div', { class: 'dt-cab' }, h('h3', null, 'Você × amigo'),
+      outros.length > 1 ? h('div', { class: 'ds-escolher' }, outros.map((m) => h('button', { class: m.id === amigo.id ? 'on' : '', onClick: () => { V.amigo = m.id; renderDisputa(); } }, m.nome))) : null),
+    h('div', { class: 'vs-topo' }, lado(eu, 'a'), h('span', { class: 'vs-x' }, 'VS'), lado(amigo, 'b')),
+    h('div', { class: 'vs-macros' }, MACROS.map((m) => {
+      const a = macroOf(eu.resumo, m.id), b = macroOf(amigo.resumo, m.id);
+      const sa = semana(eu.resumo, m.id), sb = semana(amigo.resumo, m.id);
+      const quem = (x, y) => (x > y + 0.005 ? 'ganha' : x < y - 0.005 ? 'perde' : '');
+      return h('div', { class: 'vs-linha', style: { '--c': m.cor } },
+        h('div', { class: `vs-val a ${quem(a.hoje, b.hoje)}` },
+          h('span', { class: 'vs-fogo' }, `🔥${a.ofensiva}`),
+          h('b', null, a.tem ? pct(a.hoje) : '–'),
+          h('div', { class: 'vs-barra a' }, h('i', { style: { width: `${Math.min(100, a.hoje * 100)}%` } }))),
+        h('div', { class: 'vs-meio' }, h('span', null, m.emoji), h('small', null, m.nome), h('small', { class: 'vs-sem' }, `${pct(sa)} × ${pct(sb)}`)),
+        h('div', { class: `vs-val b ${quem(b.hoje, a.hoje)}` },
+          h('div', { class: 'vs-barra b' }, h('i', { style: { width: `${Math.min(100, b.hoje * 100)}%` } })),
+          h('b', null, b.tem ? pct(b.hoje) : '–'),
+          h('span', { class: 'vs-fogo' }, `🔥${b.ofensiva}`)));
+    })),
+    h('p', { class: 'vs-legenda' }, 'hoje em %, 🔥 = dias seguidos · no meio: a semana (você × ', amigo.nome, ')'),
+    h('div', { class: 'vs-resumos' },
+      [eu, amigo].map((m) => h('div', { class: 'vs-resumo' }, h('b', null, m.id === p.eu ? 'Seu dia' : `Dia de ${m.nome}`),
+        resumoDoDia(m.resumo).length ? h('ul', null, resumoDoDia(m.resumo).map((t) => h('li', null, t))) : h('p', { class: 'ajuda' }, m.resumo ? 'Nada registrado hoje ainda.' : 'Ainda não abriu o app online.')))));
+}
