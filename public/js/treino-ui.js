@@ -218,3 +218,20 @@ function tirarRotina(id) {
   });
   V.aberto = null;
 }
+
+/** Os últimos treinos feitos (do Hevy e os concluídos aqui), com volume. */
+function cartaoHistorico(e) {
+  const doHevy = e.treino.historico.map((x) => ({ dia: x.dia, titulo: x.titulo, min: x.duracaoMin, vol: volume(x.exercicios), series: totalSeries(x.exercicios), fonte: 'Hevy' }));
+  const daqui = Object.entries(e.treino.dias).filter(([, td]) => td.concluido).map(([dia, td]) => ({ dia, titulo: td.titulo ?? 'Treino', min: td.minutos, vol: 0, series: 0, fonte: 'aqui' }));
+  const vistos = new Set(doHevy.map((x) => `${x.dia}|${x.titulo}`));
+  const lista = [...doHevy, ...daqui.filter((x) => !vistos.has(`${x.dia}|${x.titulo}`))].sort((a, b) => (a.dia < b.dia ? 1 : -1)).slice(0, 12);
+  if (!lista.length) return null;
+  const desde = somaDias(S.hoje, -6);
+  const semana = lista.filter((x) => x.dia >= desde).length;
+  return h('div', { class: 'card tr-hist' },
+    h('div', { class: 'dt-cab' }, h('h3', null, 'Últimos treinos'), h('span', { class: 'dt-pilula' }, `${semana} nos últimos 7 dias`)),
+    h('ul', { class: 'tr-hist-lista' }, lista.map((x) => h('li', null,
+      h('span', { class: 'tr-hist-dia' }, dataMedia(x.dia)),
+      h('b', null, x.titulo),
+      h('small', null, [x.min ? `${x.min} min` : null, x.series ? `${x.series} séries` : null, x.vol ? `${fmt(x.vol, 0)} kg` : null, x.fonte === 'Hevy' ? 'Hevy' : null].filter(Boolean).join(' · '))))));
+}
