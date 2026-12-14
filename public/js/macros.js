@@ -57,3 +57,17 @@ export function inicioMacro(e, macro) {
   const hs = habitosDoMacro(e, macro);
   return hs.length ? hs.map((h) => inicioHabito(e, h)).sort()[0] : null;
 }
+
+/** Dias seguidos em que o macro passou da meta do dia (o mesmo limiar da ofensiva geral). */
+export function ofensivaMacro(e, macro, hoje, limiar) {
+  const ini = inicioMacro(e, macro);
+  if (!ini) return 0;
+  return contaSequencia(hoje, ini, (d) => okGeral(notaMacro(e, macro, d), limiar));
+}
+
+/** A maior ofensiva que o macro já teve. */
+export function recordeMacro(e, macro, hoje, limiar) {
+  const ini = inicioMacro(e, macro);
+  if (!ini) return 0;
+  return maiorSequencia(hoje, ini, (d) => okGeral(notaMacro(e, macro, d), limiar));
+}
