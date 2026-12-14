@@ -65,3 +65,26 @@ function semanaTrio(e, dia, hoje, painel, irPara) {
       h('div', { class: 'st-barras' }, vals.map((v) => h('i', { style: { '--c': v.m.cor, '--p': (v.p ?? 0).toFixed(3) }, class: v.p == null ? 'vazio' : '' }))));
   }));
 }
+
+/**
+ * Desenha o cartão inteiro em `raiz`.
+ * opcoes = { e, dia, hoje, limiar, nomeDia, irPara, rodape } — `rodape` são os chips por hábito.
+ */
+export function renderTrio(raiz, { e, dia, hoje, limiar, nomeDia, irPara, rodape = null }) {
+  const passado = dia !== hoje;
+  const painel = painelMacros(e, dia, hoje, limiar);
+  const algum = MACROS.some((m) => painel[m.id].tem);
+  const acesos = MACROS.filter((m) => painel[m.id].ofensiva > 0 || painel[m.id].garantido).length;
+  raiz.className = `card ofensiva trio-card ${acesos ? '' : 'fria'} ${passado ? 'passado' : ''}`;
+  raiz.replaceChildren(
+    h('div', { class: 'trio-cab' },
+      h('h2', { class: 'trio-tit' }, 'Suas 3 ofensivas'),
+      h('span', { class: 'trio-meta', title: 'Cada macro acende quando passa dessa porcentagem no dia' }, `meta do dia ${pct(limiar)}`)),
+    h('div', { class: 'trio' }, MACROS.map((m) => colunaMacro(m, painel[m.id], { passado }))),
+    algum ? h('div', { class: 'trio-comparar' },
+      duelo(painel),
+      h('p', { class: 'trio-frase' }, passado ? [h('b', null, nomeDia), ': ', fraseComparacao(painel, 'nesse dia')] : fraseComparacao(painel))) : null,
+    h('div', { class: 'semana-trio-cx' }, semanaTrio(e, dia, hoje, painel, irPara)),
+    rodape);
+  return painel;
+}
