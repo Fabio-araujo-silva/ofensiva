@@ -45,3 +45,29 @@ export function estagioDe(resumo) {
   const proximo = ESTAGIOS[i + 1] ?? null;
   return { ...ESTAGIOS[i], pontos, proximo, falta: proximo ? proximo.desde - pontos : 0 };
 }
+
+export const HUMORES = {
+  radiante: { nome: 'radiante', emoji: '🤩', frase: 'fechou tudo hoje!' },
+  feliz: { nome: 'feliz', emoji: '😄', frase: 'a chama tá garantida' },
+  focado: { nome: 'focado', emoji: '😤', frase: 'no meio do caminho' },
+  cansado: { nome: 'cansado', emoji: '😮‍💨', frase: 'começou devagar' },
+  sonolento: { nome: 'sonolento', emoji: '😴', frase: 'ainda acordando' },
+  triste: { nome: 'triste', emoji: '🥺', frase: 'quer que você volte' },
+};
+
+/**
+ * O humor do bichinho agora, pela média de hoje dos 3 macros do dono.
+ * De manhã, dia vazio é sono; à tarde e à noite, dia vazio é tristeza.
+ */
+export function humorDe(resumo, hora = 12) {
+  const ids = ['estudo', 'treino', 'dieta'];
+  const tem = ids.filter((id) => resumo?.macros?.[id]?.tem);
+  if (!tem.length) return 'sonolento';
+  const media = tem.reduce((s, id) => s + (Number(resumo.macros[id].hoje) || 0), 0) / ids.length;
+  const limiar = Number(resumo?.limiar) || 0.7;
+  if (media >= 0.999) return 'radiante';
+  if (media >= limiar) return 'feliz';
+  if (media >= 0.35) return 'focado';
+  if (media > 0) return 'cansado';
+  return hora < 12 ? 'sonolento' : 'triste';
+}
