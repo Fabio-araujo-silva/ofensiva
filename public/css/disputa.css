@@ -190,7 +190,8 @@
 .bc-acess button { flex: 1 1 auto; padding: 8px 10px; }
 
 /* ---------- a cerimônia ---------- */
-.cer-fundo { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: radial-gradient(70% 60% at 50% 30%, rgba(40, 28, 10, .92), rgba(5, 5, 9, .97)); animation: cer-entra .5s var(--ease); overflow: auto; }
+/* opaca e abaixo do confete (95), mas acima de todo o resto */
+.cer-fundo { position: fixed; inset: 0; z-index: 94; display: grid; place-items: center; padding: 20px; background: radial-gradient(70% 60% at 50% 30%, rgb(38, 27, 10), rgb(5, 5, 9) 75%); animation: cer-entra .5s var(--ease); overflow: auto; }
 .cer-fundo.saindo { animation: cer-sai .4s var(--ease) forwards; }
 @keyframes cer-entra { from { opacity: 0; } }
 @keyframes cer-sai { to { opacity: 0; } }
