@@ -113,3 +113,34 @@ export async function criarGrupo(c, usuarioId, nome) {
   await c.query(`INSERT INTO grupo_eventos (grupo_id, usuario_id, tipo, dados) VALUES ($1, $2, 'criou', $3)`, [g.id, usuarioId, { nome: n }]);
   return g;
 }
+
+/** O convite visto antes de aceitar: nome do grupo, quem já está e se a pessoa já é membro. */
+export async function verConvite(c, codigo, usuarioId) {
+  const g = (await c.query('SELECT * FROM grupos WHERE codigo = $1', [String(codigo ?? '').toLowerCase()])).rows[0];
+  if (!g) throw new ErroDisputa(404, 'Esse link de convite não vale mais. Peça um novo pra quem te chamou.');
+  const membros = (await c.query(
+    `SELECT u.id, u.nome, u.foto FROM grupo_membros m JOIN usuarios u ON u.id = m.usuario_id WHERE m.grupo_id = $1 ORDER BY m.entrou_em`,
+    [g.id],
+  )).rows;
+  return {
+    grupo: { id: g.id, nome: g.nome },
+    membros: membros.map((m) => ({ nome: m.nome || 'Alguém', foto: m.foto })),
+    jaMembro: membros.some((m) => m.id === usuarioId),
+    cheio: membros.length >= MAX_MEMBROS,
+  };
+}
+
+/** Aceita o convite: entra no grupo (de novo não faz nada). */
+export async function aceitarConvite(c, codigo, usuarioId) {
+  const g = (await c.query('SELECT * FROM grupos WHERE codigo = $1 FOR UPDATE', [String(codigo ?? '').toLowerCase()])).rows[0];
+  if (!g) throw new ErroDisputa(404, 'Esse link de convite não vale mais. Peça um novo pra quem te chamou.');
+  const ja = (await c.query('SELECT 1 FROM grupo_membros WHERE grupo_id = $1 AND usuario_id = $2', [g.id, usuarioId])).rows[0];
+  if (ja) return { grupo: g, novo: false };
+  const n = (await c.query('SELECT count(*) AS n FROM grupo_membros WHERE grupo_id = $1', [g.id])).rows[0].n;
+  if (n >= MAX_MEMBROS) throw new ErroDisputa(422, `Esse grupo já tem ${MAX_MEMBROS} pessoas.`);
+  const meus = (await c.query('SELECT count(*) AS n FROM grupo_membros WHERE usuario_id = $1', [usuarioId])).rows[0].n;
+  if (meus >= MAX_GRUPOS) throw new ErroDisputa(422, `Dá pra estar em até ${MAX_GRUPOS} grupos. Saia de algum antes.`);
+  await c.query('INSERT INTO grupo_membros (grupo_id, usuario_id) VALUES ($1, $2)', [g.id, usuarioId]);
+  await c.query(`INSERT INTO grupo_eventos (grupo_id, usuario_id, tipo) VALUES ($1, $2, 'entrou')`, [g.id, usuarioId]);
+  return { grupo: g, novo: true };
+}
