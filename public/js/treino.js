@@ -153,3 +153,41 @@ export function treinoDaApi(w, fuso) {
   const min = Number.isFinite(fim) ? Math.round((fim - ini) / 60000) : null;
   return { id: `hevy:${w?.id}`, titulo: String(w?.title ?? 'Treino').slice(0, 80), dia: diaNoFuso(ini, fuso), minuto: null, duracaoMin: min > 0 && min < 1440 ? min : null, exercicios: exerciciosDaApi(w?.exercises) };
 }
+
+// ---------- importar e escolher ----------
+
+const MAX_HISTORICO = 150;
+
+/**
+ * Junta o que veio do Hevy no estado, sem duplicar: treinos pelo id, rotinas pelo id.
+ * Rotinas de mesma origem que sumiram do Hevy ficam (podem estar no plano da semana).
+ * → { novosTreinos, rotinas } (quantos treinos eram novos, quantas rotinas há agora)
+ */
+export function importarTreinos(e, { treinos = [], rotinas = [] }) {
+  const t = normalizarTreino(e);
+  const ids = new Set(t.historico.map((x) => x.id));
+  const novos = treinos.filter((x) => x && !ids.has(x.id));
+  t.historico = [...novos, ...t.historico.filter((x) => !treinos.some((n) => n.id === x.id)), ...treinos.filter((x) => ids.has(x.id))]
+    .sort((a, b) => (a.dia === b.dia ? (b.minuto ?? 0) - (a.minuto ?? 0) : a.dia < b.dia ? 1 : -1))
+    .slice(0, MAX_HISTORICO);
+  for (const r of rotinas) {
+    const i = t.rotinas.findIndex((x) => x.id === r.id);
+    if (i >= 0) t.rotinas[i] = { ...t.rotinas[i], ...r };
+    else t.rotinas.push(r);
+  }
+  t.importadoEm = Date.now();
+  return { novosTreinos: novos.length, rotinas: t.rotinas.length };
+}
+
+/**
+ * O treino de um dia: o escolhido nesse dia ou, se nada foi escolhido, o do plano da semana.
+ * → { rotina, td, doPlano, descanso }
+ */
+export function treinoDoDia(e, dia) {
+  const t = e.treino ?? {};
+  const td = t.dias?.[dia] ?? null;
+  const planejado = t.plano?.[diaSemana(dia)] ?? null;
+  const id = td?.rotinaId ?? (planejado !== 'descanso' ? planejado : null);
+  const rotina = (t.rotinas ?? []).find((r) => r.id === id) ?? null;
+  return { rotina, td, doPlano: !td?.rotinaId && !!rotina, descanso: !td?.rotinaId && planejado === 'descanso' };
+}
