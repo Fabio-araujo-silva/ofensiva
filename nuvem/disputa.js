@@ -306,3 +306,37 @@ export async function refrescarResumos(c, usuarioIds, hoje = hojeNoFuso()) {
   for (const v of velhos) await atualizarResumo(c, v.usuario_id, v.estado, hoje);
   return velhos.length;
 }
+
+// ---------- troféu da semana ----------
+
+const diaDe = (instante) => hojeNoFuso(new Date(instante));
+
+/**
+ * Fecha as semanas que já terminaram (as duas últimas, que o resumo ainda cobre
+ * por inteiro) e ainda não têm troféu. Conta quem já estava no grupo até o
+ * domingo. → as semanas fechadas agora
+ */
+export async function fecharSemanas(c, g, membros, hoje = hojeNoFuso()) {
+  const fechadas = [];
+  const desde = inicioSemana(diaDe(g.criado_em));
+  for (const k of [2, 1]) {
+    const segunda = somaDias(inicioSemana(hoje), -7 * k);
+    const domingo = somaDias(segunda, 6);
+    if (domingo < desde) continue;
+    const ja = (await c.query('SELECT 1 FROM trofeus WHERE grupo_id = $1 AND semana = $2', [g.id, segunda])).rows[0];
+    if (ja) continue;
+    const quem = membros.filter((m) => diaDe(m.entrou_em) <= domingo);
+    if (!quem.length) continue;
+    const placar = placarDaSemana(quem, segunda, domingo).map(({ porDia, ...l }) => l);
+    const ganhou = vencedores(placar);
+    const r = await c.query(
+      'INSERT INTO trofeus (grupo_id, semana, resultado) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
+      [g.id, segunda, { segunda, domingo, placar, vencedores: ganhou }],
+    );
+    if (r.rowCount) {
+      await c.query(`INSERT INTO grupo_eventos (grupo_id, usuario_id, tipo, dados) VALUES ($1, NULL, 'trofeu', $2)`, [g.id, { semana: segunda, vencedores: ganhou }]);
+      fechadas.push(segunda);
+    }
+  }
+  return fechadas;
+}
