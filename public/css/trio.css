@@ -64,3 +64,10 @@ button.st-dia:hover { background: rgba(255, 255, 255, .05); }
 
 /* os chips de cada hábito ganham a cor do macro (sem macro: neutro) */
 .chips-ofensiva .chip-of { border-left: 3px solid var(--c, transparent); }
+
+/* topo: as 3 chamas pequenas, cada uma na cor do macro */
+.trio-mini { gap: 8px; }
+.trio-mini .tm { display: inline-flex; align-items: center; gap: 2px; color: var(--c); font-size: 15px; }
+.trio-mini .tm.apagada { color: var(--apagado); }
+.trio-mini .tm .fogo { width: 17px; height: 17px; }
+@media (max-width: 420px) { .trio-mini { gap: 5px; } .trio-mini .tm { font-size: 13.5px; } .trio-mini .tm .fogo { width: 15px; height: 15px; } }

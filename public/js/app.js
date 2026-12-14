@@ -23,7 +23,7 @@ import { abrirOnboarding } from './onboarding.js';
 import { abrirAjustes, abrirNovoHabito } from './ajustes.js';
 import { iniciarMovimento, aposDesenhar } from './movimento.js';
 import { renderTrio } from './trio.js';
-import { macroDe, macroPorId } from './macros.js';
+import { macroDe, macroPorId, MACROS, painelMacros } from './macros.js';
 
 // quadradinhos do mapa de calor: a cor do hábito fica mais opaca quanto mais do dia foi feito
 const tomCelula = (cor, p) => comAlfa(cor, 0.16 + 0.84 * Math.min(1, p));
@@ -119,12 +119,15 @@ function detectarConquistas() {
 // =====================================================================
 function renderTopo() {
   const e = S.estado;
-  const n = ofensivaGeral(e, S.hoje, limiar());
-  const garantida = okGeral(notaDia(e, S.hoje), limiar());
+  const painel = painelMacros(e, S.hoje, S.hoje, limiar());
   const el = $('#topo-chama');
-  el.className = `topo-chama ${n || garantida ? '' : 'apagada'}`;
-  el.title = garantida ? 'Ofensiva de hoje garantida' : 'Ofensiva de hoje ainda não garantida';
-  el.replaceChildren(fogo(garantida, garantida ? 'vivo' : ''), h('span', null, String(n)));
+  const acesos = MACROS.filter((m) => painel[m.id].ofensiva > 0 || painel[m.id].garantido);
+  el.className = `topo-chama trio-mini ${acesos.length ? '' : 'apagada'}`;
+  el.title = MACROS.map((m) => `${m.nome}: ${painel[m.id].ofensiva} ${painel[m.id].ofensiva === 1 ? 'dia' : 'dias'}${painel[m.id].garantido ? ' (hoje garantido)' : ''}`).join(' · ');
+  el.replaceChildren(...MACROS.filter((m) => painel[m.id].tem).map((m) => {
+    const p = painel[m.id];
+    return h('span', { class: `tm ${p.ofensiva || p.garantido ? '' : 'apagada'}`, style: { '--c': m.cor } }, fogo(p.garantido || p.ofensiva > 0, p.garantido ? 'vivo' : ''), h('b', null, String(p.ofensiva)));
+  }));
 }
 
 // =====================================================================
