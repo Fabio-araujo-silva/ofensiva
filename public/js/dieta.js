@@ -147,3 +147,39 @@ function cartaoGasto(gasto) {
       h('span', null, p.nome, h('small', null, p.id === 'passos' ? `${fmt(gasto.qtdPassos, 0)} passos` : p.id === 'andares' ? `${fmt(gasto.qtdAndares, 0)} andares` : p.ajuda)),
       h('b', null, fmt(gasto[p.id], 0))))));
 }
+
+const MACROS_NUT = [
+  { id: 'p', nome: 'Proteína', cor: '#ff8a7a', kcalG: 4 },
+  { id: 'c', nome: 'Carboidrato', cor: '#f6c98b', kcalG: 4 },
+  { id: 'g', nome: 'Gordura', cor: '#8ec5f5', kcalG: 9 },
+];
+
+/** Um anel de progresso (SVG) com o número no meio. */
+function anel(valor, meta, cor, rotulo, unidade = 'g') {
+  const r = 30, c = 2 * Math.PI * r;
+  const f = meta > 0 ? Math.min(1, valor / meta) : 0;
+  const passou = meta > 0 && valor > meta * 1.05;
+  const el = h('div', { class: `dt-anel ${passou ? 'passou' : ''}`, style: { '--c': cor } });
+  el.innerHTML = `<svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="${r}" class="fundo"/><circle cx="36" cy="36" r="${r}" class="cheio" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - f)).toFixed(1)}"/></svg>`;
+  el.append(
+    h('div', { class: 'dt-anel-meio' }, h('b', null, fmt(Math.round(valor), 0)), h('small', null, `/${fmt(meta, 0)}${unidade}`)),
+    h('span', { class: 'dt-anel-rot' }, rotulo));
+  return el;
+}
+
+/** Os macros do dia contra as metas, e a divisão das kcal entre eles. */
+function cartaoMacros(e, consumo) {
+  const metas = e.nutricao.metas;
+  const kcalDe = MACROS_NUT.map((m) => (consumo[m.id] || 0) * m.kcalG);
+  const totalM = kcalDe.reduce((a, b) => a + b, 0);
+  return h('div', { class: 'card dt-macros' },
+    h('div', { class: 'dt-cab' }, h('h3', null, 'Macros'), h('button', { class: 'btn-texto', onClick: abrirMetas }, 'metas')),
+    h('div', { class: 'dt-aneis' }, MACROS_NUT.map((m) => anel(consumo[m.id] || 0, metas[m.id], m.cor, m.nome))),
+    totalM > 0 ? h('div', { class: 'dt-divisao', role: 'img', 'aria-label': MACROS_NUT.map((m, i) => `${m.nome} ${pct(kcalDe[i] / totalM)} das kcal`).join(', ') },
+      MACROS_NUT.map((m, i) => kcalDe[i] ? h('i', { style: { '--c': m.cor, flexGrow: String(kcalDe[i]) } }, h('span', null, pct(kcalDe[i] / totalM))) : null)) : null,
+    consumo.semMacros
+      ? h('p', { class: 'ajuda' }, consumo.origem === 'habito'
+        ? 'As kcal vieram do hábito, sem macros. Lance as comidas aqui (ou pelo Shape) pra ver proteína, carbo e gordura.'
+        : 'Algumas comidas não têm macros: o anel mostra só o que foi informado.')
+      : null);
+}
