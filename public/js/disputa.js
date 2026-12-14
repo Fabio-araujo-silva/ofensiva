@@ -528,3 +528,36 @@ function cartaoMural(p) {
     lista.length ? h('ul', { class: 'ds-eventos' }, lista.map((ev) => h('li', { class: `ev-${ev.tipo}` },
       h('span', null, textoEvento(p, ev)), h('small', null, haQuanto(ev.em))))) : h('p', { class: 'ajuda' }, 'Quando alguém garantir um macro, adotar um bichinho ou cutucar alguém, aparece aqui na hora.'));
 }
+
+// ---------------------------------------------------------------------
+// troféus: estante e cerimônia
+// ---------------------------------------------------------------------
+function cartaoTrofeus(p) {
+  const tr = p.trofeus ?? [];
+  const conta = new Map();
+  for (const t of tr) for (const id of t.resultado?.vencedores ?? []) conta.set(id, (conta.get(id) ?? 0) + 1);
+  return h('div', { class: 'card ds-trofeus' },
+    h('div', { class: 'dt-cab' }, h('h3', null, 'Estante de troféus'), tr.length ? h('span', { class: 'dt-pilula' }, `${tr.length} ${tr.length === 1 ? 'semana' : 'semanas'}`) : null),
+    tr.length ? h('div', { class: 'ds-estante' }, p.membros.map((m) => h('div', { class: 'ds-prateleira', style: { '--c': corDe(p, m.id) } },
+      rosto(m, corDe(p, m.id)),
+      h('span', { class: 'ds-taças', 'aria-label': `${conta.get(m.id) ?? 0} troféus` }, (conta.get(m.id) ?? 0) ? '🏆'.repeat(Math.min(conta.get(m.id), 8)) + (conta.get(m.id) > 8 ? ` ×${conta.get(m.id)}` : '') : h('small', null, 'nenhum ainda')),
+      h('b', null, m.id === p.eu ? 'Você' : m.nome)))) : null,
+    tr.length ? h('ul', { class: 'ds-semanas' }, tr.slice(0, 6).map((t) => h('li', null,
+      h('span', null, `${dataMedia(t.resultado.segunda)} – ${dataMedia(t.resultado.domingo)}`),
+      h('b', null, (t.resultado.vencedores ?? []).map((id) => nomeDe(p, id)).join(' e ') || '—'),
+      h('button', { class: 'btn-texto', onClick: () => cerimonia(p, t) }, 'rever')))) : h('p', { class: 'ajuda' }, 'O primeiro troféu sai no domingo à meia-noite: quem tiver a maior média dos 3 macros na semana leva. Empate divide.'));
+}
+
+/** Mostra a cerimônia do troféu mais novo que eu ainda não vi. */
+function conferirTrofeu(p) {
+  const t = p.trofeus?.[0];
+  if (!t) return;
+  const chave = `${p.grupo.id}:${t.semana}`;
+  let vistos;
+  try { vistos = JSON.parse(localStorage.getItem(LS_TROFEUS()) || '[]'); } catch { vistos = []; }
+  if (vistos.includes(chave)) return;
+  // quem entrou depois do fim da semana não participou: só registra
+  vistos = [...vistos.slice(-60), chave];
+  try { localStorage.setItem(LS_TROFEUS(), JSON.stringify(vistos)); } catch {}
+  if ((t.resultado?.placar ?? []).some((l) => l.id === p.eu)) setTimeout(() => cerimonia(p, t), 600);
+}
