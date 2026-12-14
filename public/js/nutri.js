@@ -81,6 +81,19 @@ export function habitosDaDieta(e) {
   return { kcal, agua, passos, andares, creatina, treino };
 }
 
+/**
+ * Os hábitos que moram numa aba própria e por isso saem da lista de Hábitos (nada aparece duas vezes):
+ * água, creatina, as kcal da dieta e o cardio (passos/escadas) na aba Dieta; a academia na aba Treino.
+ * → Map(id do hábito → 'dieta' | 'treino')
+ */
+export function habitosComAba(e) {
+  const hs = habitosDaDieta(e);
+  const abas = new Map();
+  for (const x of [hs.kcal?.h, hs.agua?.h, hs.creatina, hs.passos?.h, hs.andares?.h]) if (x) abas.set(x.id, 'dieta');
+  if (hs.treino) abas.set(hs.treino.id, 'treino');
+  return abas;
+}
+
 const r1 = (n) => Math.round(n * 10) / 10;
 
 /**

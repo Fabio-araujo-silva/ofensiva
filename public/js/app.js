@@ -7,7 +7,7 @@ import {
   ofensivaGeral, ofensivaGeralSe, recordeGeral, diasPerfeitos, pctHabito, descricaoMeta, detalheValor, fmtMetrica, rolarTodos, limparCache, valorDe,
   ehSoma, parcela, totalSoma, metricaTotal, itensNoDia,
 } from './habitos.js';
-import { S, carregar, definirRender, render, mudar, avisar, temPendencia } from './store.js';
+import { S, carregar, definirRender, definirCartaoHabito, render, mudar, avisar, temPendencia } from './store.js';
 import { registrarEntrada, SemLogin, telaEntrar, apiFetch } from './nuvem.js';
 import { proverbioDoDia } from './proverbios.js';
 import { horoscopoDoDia, leituraOffline } from './horoscopo.js';
@@ -28,6 +28,7 @@ import { iniciarMovimento, aposDesenhar } from './movimento.js';
 import { renderTrio } from './trio.js';
 import { iniciarNavMais } from './nav-mais.js';
 import { macroDe, macroPorId, MACROS, painelMacros } from './macros.js';
+import { habitosComAba } from './nutri.js';
 
 // quadradinhos do mapa de calor: a cor do hábito fica mais opaca quanto mais do dia foi feito
 const tomCelula = (cor, p) => comAlfa(cor, 0.16 + 0.84 * Math.min(1, p));
@@ -72,6 +73,7 @@ function renderTudo() {
   detectarConquistas();
 }
 definirRender(renderTudo);
+definirCartaoHabito(cardHabito);
 
 function detectarConquistas() {
   const e = S.estado, d = S.hoje;
@@ -287,10 +289,24 @@ function renderHoroscopo() {
 // =====================================================================
 // registro do dia
 // =====================================================================
+/** "💧 Água, 💊 Creatina e 🥗 Dieta estão na aba Dieta · 🏋️ Academia na aba Treino" (com link pras abas). */
+function avisoDasAbas(e, abas) {
+  const nomes = { dieta: [], treino: [] };
+  for (const x of ativos(e)) if (abas.has(x.id)) nomes[abas.get(x.id)].push(`${x.emoji} ${x.nome}`);
+  const lista = (n) => (n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : n[0]);
+  const partes = [['dieta', 'Dieta'], ['treino', 'Treino']].filter(([id]) => nomes[id].length)
+    .map(([id, rot]) => [`${lista(nomes[id])} ${nomes[id].length > 1 ? 'estão' : 'está'} na `, h('a', { href: `#${id}` }, `aba ${rot}`)]);
+  if (!partes.length) return null;
+  return h('p', { class: 'ajuda registro-abas' }, partes.flatMap((p, i) => (i ? [' · ', ...p] : p)), '.');
+}
+
 function renderRegistro() {
   const e = S.estado, dia = S.dia;
   const raiz = $('#registro');
-  const lista = ativos(e);
+  // o que tem aba própria (água, dieta, cardio, academia…) fica só lá: nada aparece duas vezes
+  const abas = habitosComAba(e);
+  const todos = ativos(e);
+  const lista = todos.filter((x) => !abas.has(x.id));
   const nd = notaDia(e, dia);
   const eHoje = dia === S.hoje;
 
@@ -303,19 +319,21 @@ function renderRegistro() {
   raiz.replaceChildren(
     h('div', { class: 'cabecalho-secao' },
       h('h2', { class: 'secao' }, nomeRelativo(dia) ? `Registro de ${nomeRelativo(dia)}` : 'Registro'),
-      lista.length ? h('span', { class: 'nota-dia' }, `${pct(nd.media)} do dia`,
+      todos.length ? h('span', { class: 'nota-dia' }, `${pct(nd.media)} do dia`,
         okGeral(nd, limiar())
           ? h('span', { class: 'selo-dia ok' }, '🔥 conta pra ofensiva')
           : h('span', { class: 'selo-dia' }, `faltam ${faltaPct(nd.media, limiar())} pra 🔥`)) : null,
       nav),
-    !eHoje && lista.length ? h('p', { class: 'aviso-passado' },
+    !eHoje && todos.length ? h('p', { class: 'aviso-passado' },
       h('b', null, `Você está em ${dataLonga(dia)}.`), ' O que marcar aqui vale pra esse dia, e a ofensiva se recalcula.',
       antesDoComeco(dia) ? ` Esse dia é de antes do seu começo (${dataMedia(inicioGeral(e))}): os dias vazios no meio entram na média.` : '') : '',
     lista.length
       ? h('div', { class: 'grade-habitos' }, lista.map(cardHabito))
+      : abas.size ? null
       : h('div', { class: 'card vazio-estado' },
           h('p', null, 'Nenhum hábito por aqui ainda.'),
-          h('button', { class: 'btn-primario', onClick: () => abrirNovoHabito() }, svg(ICONES.mais), 'Criar hábito'))
+          h('button', { class: 'btn-primario', onClick: () => abrirNovoHabito() }, svg(ICONES.mais), 'Criar hábito')),
+    avisoDasAbas(e, abas)
   );
 }
 

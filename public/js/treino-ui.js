@@ -4,7 +4,7 @@
 // GymRats não tem API pública: a ponte é o check-in pronto (imagem + texto) pra
 // postar lá pelo compartilhar do celular.
 import { h, ICONES, somaDias, dataMedia, fmt, diaSemana, inicioSemana, LETRAS_SEMANA, manterCampos } from './util.js';
-import { S, mudar, abrirModal, avisar } from './store.js';
+import { S, mudar, abrirModal, avisar, cartaoHabito } from './store.js';
 import { apiFetch, chaveLocal } from './nuvem.js';
 import {
   treinosDoCsv, rotinasDosTreinos, rotinaDaApi, treinoDaApi, importarTreinos, treinoDoDia, resumoSeries, volume, totalSeries,
@@ -392,6 +392,7 @@ export function renderTreino() {
       h('h2', { class: 'secao' }, 'Treino'),
       h('span', { class: 'nota-dia' }, passado ? dataMedia(S.dia) : rotina ? `hoje: ${rotina.titulo}` : 'hoje')),
     h('div', { class: 'tr-grade' },
-      h('div', { class: 'tr-col-a' }, cartaoDoDia(e), cartaoPlano(e)),
+      // o hábito da academia mora aqui (saiu da lista de Hábitos): feito, descanso e a etiqueta do treino
+      h('div', { class: 'tr-col-a' }, habitosDaDieta(e).treino ? cartaoHabito(habitosDaDieta(e).treino) : null, cartaoDoDia(e), cartaoPlano(e)),
       h('div', { class: 'tr-col-b' }, cartaoRotinas(e), cartaoHistorico(e)))));
 }

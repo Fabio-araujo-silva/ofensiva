@@ -4,7 +4,7 @@
 // resta, gasto em parcelas e saldo virando gordura (7.700 kcal por kg).
 // Mostra o dia aberto (S.dia): voltar no tempo também corrige a dieta.
 import { h, svg, ICONES, uid, somaDias, dataMedia, fmt, pct, numeroLivre, manterCampos, LETRAS_SEMANA, inicioSemana } from './util.js';
-import { S, mudar, abrirModal, avisar } from './store.js';
+import { S, mudar, abrirModal, avisar, cartaoHabito } from './store.js';
 import {
   METAS_PADRAO, consumoDoDia, gastoDoDia, saldoDoDia, saldoAcumulado, aguaDoDia, creatinaDoDia, habitosDaDieta, idadeEm, corpoCompleto, KCAL_POR_KG,
 } from './nutri.js';
@@ -188,9 +188,19 @@ function cartaoMacros(e, consumo) {
 }
 
 /** Água: um copo que enche, botões de somar e a meta. */
+/** Os botões de água: os passos do hábito (ex.: 250 e 950 ml, a garrafa) ou, sem hábito, 250/500/750. */
+function botoesAgua(agua) {
+  const m = agua.par?.m;
+  const ml = (q) => Math.round(q * (agua.fator || 1));
+  const mais = m?.passos?.filter((q) => q > 0).length ? m.passos.filter((q) => q > 0).map(ml) : [250, 500, 750];
+  const menos = m?.menos?.filter((q) => q > 0).length ? m.menos.filter((q) => q > 0).map(ml) : [Math.min(...mais)];
+  return { mais, menos };
+}
+
 function cartaoAgua(agua) {
   const f = agua.metaMl ? Math.min(1, agua.ml / agua.metaMl) : 0;
   const litros = (ml) => `${fmt(ml / 1000, ml % 1000 ? 2 : 0)} L`;
+  const { mais, menos } = botoesAgua(agua);
   return h('div', { class: `card dt-agua ${f >= 1 ? 'cheia' : ''}` },
     h('div', { class: 'dt-cab' }, h('h3', null, '💧 Água'), h('span', { class: 'dt-pilula' }, `${pct(f)}`)),
     h('div', { class: 'dt-agua-corpo' },
@@ -200,8 +210,15 @@ function cartaoAgua(agua) {
         h('div', { class: 'dt-agua-num' }, h('b', null, litros(agua.ml)), h('span', null, ` de ${litros(agua.metaMl)}`)),
         h('p', { class: 'ajuda' }, f >= 1 ? 'Meta batida 🎉' : `Faltam ${litros(agua.metaMl - agua.ml)}${agua.par ? '' : ' (sem hábito de água: fica guardado na dieta)'}.`),
         h('div', { class: 'dt-agua-botoes' },
-          [250, 500, 750].map((ml) => h('button', { class: 'btn-secundario', onClick: () => somarAgua(ml) }, `+${ml} ml`)),
-          h('button', { class: 'btn-texto', title: 'Tirar 250 ml', 'aria-label': 'Tirar 250 ml', disabled: agua.ml <= 0, onClick: () => somarAgua(-250) }, '−250')))));
+          mais.map((ml) => h('button', { class: 'btn-secundario', onClick: () => somarAgua(ml) }, `+${fmt(ml, 0)} ml`)),
+          menos.map((ml) => h('button', { class: 'btn-texto', title: `Tirar ${fmt(ml, 0)} ml`, 'aria-label': `Tirar ${fmt(ml, 0)} ml`, disabled: agua.ml <= 0, onClick: () => somarAgua(-ml) }, `−${fmt(ml, 0)}`))))));
+}
+
+/** O cardio (passos e escadas) entra no gasto: o próprio cartão do hábito, que saiu da lista de Hábitos e mora aqui. */
+function cartoesMovimento(e) {
+  const hs = habitosDaDieta(e);
+  const habitos = [...new Set([hs.passos?.h, hs.andares?.h].filter(Boolean))];
+  return habitos.map((x) => cartaoHabito(x)).filter(Boolean);
 }
 
 /** Creatina: tomou hoje? e há quantos dias seguidos. */
@@ -381,5 +398,5 @@ function desenhar(raiz) {
         h('button', { class: 'btn-texto', onClick: abrirMetas }, 'metas'))),
     h('div', { class: 'dt-grade' },
       h('div', { class: 'dt-col-a' }, cartaoSaldo(s), cartaoMacros(e, s.consumo), cartaoComidas(e, s.consumo)),
-      h('div', { class: 'dt-col-b' }, cartaoAgua(aguaDoDia(e, S.dia)), cartaoCreatina(creatinaDoDia(e, S.dia), e), cartaoGasto(s.gasto), cartaoSemana(e))));
+      h('div', { class: 'dt-col-b' }, cartaoAgua(aguaDoDia(e, S.dia)), cartaoCreatina(creatinaDoDia(e, S.dia), e), ...cartoesMovimento(e), cartaoGasto(s.gasto), cartaoSemana(e))));
 }

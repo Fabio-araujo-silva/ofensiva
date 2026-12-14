@@ -1105,6 +1105,9 @@ button.semana-dia:hover .semana-bola { outline: 2px solid var(--borda-forte); ou
 .nav-tempo.passado .nt-dia b { color: var(--fogo); }
 .nav-tempo.passado .nt-dia:hover, .nav-tempo.passado .nt-seta:hover { background: rgba(255, 154, 60, .16); }
 body.no-passado .nav-dia-data { color: var(--fogo); }
+/* "Água, Dieta… estão na aba Dieta": o que saiu do Registro e foi morar na aba da categoria */
+.registro-abas { margin: 12px 2px 0; }
+.registro-abas a { color: var(--texto); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
 .aviso-passado { margin: -4px 0 14px; padding: 10px 15px; border-radius: 18px; font-size: 13px; font-weight: 600; color: var(--suave); background: rgba(255, 154, 60, .08); border: 1px dashed rgba(255, 154, 60, .4); }
 .aviso-passado b { color: var(--fogo); font-weight: 800; }
 

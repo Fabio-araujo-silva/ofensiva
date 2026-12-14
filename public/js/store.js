@@ -17,6 +17,11 @@ let renderizar = () => {};
 export const definirRender = (f) => (renderizar = f);
 export const render = () => renderizar();
 
+// o cartão de um hábito é desenhado no app.js; as abas Dieta e Treino mostram os hábitos delas com ele
+let cartao = () => null;
+export const definirCartaoHabito = (f) => (cartao = f);
+export const cartaoHabito = (hab) => cartao(hab);
+
 // ---------- gravação ----------
 // Cada mudança é uma função aplicada ao estado (mudar(fn)). Guardamos as que o servidor ainda não
 // confirmou: se outra aba salvar antes (409), reaplicamos as suas por cima da versão mais nova,
