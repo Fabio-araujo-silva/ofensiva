@@ -48,3 +48,12 @@ export function macroDe(h) {
 
 /** Os hábitos ativos de um macro. */
 export const habitosDoMacro = (e, macro) => ativos(e).filter((h) => macroDe(h) === macro);
+
+/** A nota do dia só com os hábitos do macro: { media, reg, perfeito } (igual à notaDia). */
+export const notaMacro = (e, macro, dia) => notaDia(e, dia, (h) => macroDe(h) === macro);
+
+/** O primeiro dia que conta pro macro (o começo do hábito mais antigo dele). */
+export function inicioMacro(e, macro) {
+  const hs = habitosDoMacro(e, macro);
+  return hs.length ? hs.map((h) => inicioHabito(e, h)).sort()[0] : null;
+}
