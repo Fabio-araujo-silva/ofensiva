@@ -12,6 +12,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { hashChave, gerarChavePc } from './chaves.js';
 import { aplicarShape, lerPedido, segredoConfere } from './shape.js';
 import { atualizarResumo, rotaDisputa, ErroDisputa } from './disputa.js';
+import { buscarNoHevy, ErroHevy } from '../lib/hevy.js';
 
 export const ADMINS = new Set(
   (process.env.OFENSIVA_ADMINS || 'araujo.fabio@usp.br').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
@@ -358,6 +359,16 @@ export async function tratar(req, res) {
       const { acabouDeEntrar } = await lerCorpo(req, 4096).catch(() => ({}));
       await transacao(async (c) => registrarAcesso(c, await pessoaDoToken(c, t), req, acabouDeEntrar ? (t.amr === 'sessao' ? 'sessão da vitrine' : 'Google') : 'já estava logado'));
       return json(res, 200, { ok: true });
+    }
+
+    if (rota === '/api/hevy' && req.method === 'POST') {
+      // só pra quem entrou (a ponte não fica aberta pro mundo); a chave não é guardada
+      try {
+        return json(res, 200, await buscarNoHevy(req.headers['x-hevy-chave']));
+      } catch (e) {
+        if (e instanceof ErroHevy) return json(res, e.status, { erro: e.message });
+        throw e;
+      }
     }
 
     if (rota === '/api/disputa' || rota.startsWith('/api/disputa/')) {
