@@ -79,6 +79,17 @@ CREATE TABLE IF NOT EXISTS grupo_membros (
   PRIMARY KEY (grupo_id, usuario_id)
 );
 CREATE INDEX IF NOT EXISTS grupo_membros_usuario ON grupo_membros(usuario_id);
+CREATE TABLE IF NOT EXISTS bichinhos (
+  id SERIAL PRIMARY KEY,
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  especie TEXT NOT NULL,
+  nome TEXT NOT NULL,
+  cor TEXT NOT NULL,
+  acessorio TEXT,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+  atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS bichinhos_usuario ON bichinhos(usuario_id);
 `;
 
 let pool = null;
