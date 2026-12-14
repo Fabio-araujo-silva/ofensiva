@@ -39,3 +39,35 @@ export function treinoResumido(e, dia) {
   }
   return { feito, descanso: !feito && (folga || descanso), nome: (td?.titulo || rotina?.titulo || etiqueta || '').slice(0, 60) };
 }
+
+const r3 = (p) => Math.round((Number(p) || 0) * 1000) / 1000;
+
+/**
+ * O resumo público de um estado num dia ("hoje" de quem gera).
+ * → { v, hoje, limiar, macros: { estudo: { tem, ofensiva, recorde, hoje, dias: { AAAA-MM-DD: 0..1 } }, … }, dia: { dieta, treino, estudo } }
+ */
+export function resumoPublico(estado, hoje) {
+  const e = normalizar(structuredClone(estado ?? {}));
+  limparCache();
+  const limiar = Number(e.perfil?.limiar) || 0.7;
+  const macros = {};
+  for (const { id } of MACROS) {
+    const tem = habitosDoMacro(e, id).length > 0;
+    const dias = {};
+    if (tem) for (let i = DIAS_NO_RESUMO - 1; i >= 0; i--) { const d = somaDias(hoje, -i); dias[d] = r3(notaMacro(e, id, d).media); }
+    macros[id] = { tem, ofensiva: tem ? ofensivaMacro(e, id, hoje, limiar) : 0, recorde: tem ? recordeMacro(e, id, hoje, limiar) : 0, hoje: tem ? dias[hoje] : 0, dias };
+  }
+  const s = saldoDoDia(e, hoje);
+  const agua = aguaDoDia(e, hoje);
+  return {
+    v: 1,
+    hoje,
+    limiar,
+    macros,
+    dia: {
+      dieta: { kcal: s.consumo.kcal, meta: s.meta, saldo: s.saldo, tipo: s.tipo, aguaMl: agua.ml, aguaMetaMl: agua.metaMl, creatina: creatinaDoDia(e, hoje).tomou },
+      treino: treinoResumido(e, hoje),
+      estudo: minutosDeEstudo(e, hoje),
+    },
+  };
+}
