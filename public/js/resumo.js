@@ -11,3 +11,18 @@ import { treinoDoDia } from './treino.js';
 
 /** Quantos dias pra trás o resumo leva (dá pra fechar a semana passada inteira). */
 export const DIAS_NO_RESUMO = 21;
+
+/** Minutos de estudo no dia: as métricas de tempo (min ou h) dos hábitos de Estudo. */
+export function minutosDeEstudo(e, dia) {
+  let min = 0, meta = 0;
+  for (const h of habitosDoMacro(e, 'estudo')) {
+    for (const m of h.metricas ?? []) {
+      const u = String(m.unidade ?? '').toLowerCase();
+      const fator = u === 'min' ? 1 : u === 'h' || u === 'horas' ? 60 : 0;
+      if (!fator) continue;
+      min += (Number(e.dias?.[dia]?.[h.id]?.[m.id]) || 0) * fator;
+      meta += (Number(m.meta) || 0) * fator;
+    }
+  }
+  return { min: Math.round(min), meta: Math.round(meta) };
+}
