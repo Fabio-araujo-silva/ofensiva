@@ -1,0 +1,40 @@
+/* ---------- menu com as abas novas (Dieta, Treino, Disputa) ---------- */
+.nav-abas .nav-mais { display: none; }
+
+/* computador apertado: as abas encolhem antes de quebrar a cápsula do topo */
+@media (min-width: 901px) and (max-width: 1320px) {
+  .nav-abas a { padding: 6px 10px; font-size: 13.5px; }
+}
+@media (min-width: 901px) and (max-width: 1180px) {
+  .topo { gap: 8px; }
+  .nav-abas a { padding: 6px 8px; font-size: 13px; }
+  .nav-tempo .nt-dia > span:last-child { display: none; }
+}
+
+@media (max-width: 900px) {
+  /* no celular a barra mostra Hoje, Hábitos, Dieta, Treino, Disputa e o Mais; o resto vive no Mais */
+  .nav-abas .nav-no-mais { display: none !important; }
+  .nav-abas .nav-mais {
+    position: relative; z-index: 1; display: inline-flex; height: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    padding: 0; border-radius: 999px; color: var(--suave); font-weight: 800; font-size: 10.5px; letter-spacing: .01em; background: none; transition: color .25s;
+  }
+  .nav-abas .nav-mais.ativo, .nav-abas .nav-mais[aria-expanded="true"] { color: var(--texto); }
+  .nav-abas .nav-mais .nav-ic { display: block; width: 23px; height: 23px; transition: scale .5s var(--mola), translate .45s var(--ease); }
+  .nav-abas .nav-mais:active .nav-ic { scale: .86; }
+  body.descendo .nav-abas .nav-mais .nav-tx { opacity: 0; translate: 0 6px; }
+  body.descendo .nav-abas .nav-mais .nav-ic { translate: 0 7px; }
+  .nav-abas { max-width: 470px; }
+}
+
+/* a folhinha do Mais: sobe acima da barra de abas */
+.mais-menu {
+  position: fixed; z-index: 40; right: 12px; bottom: calc(84px + var(--seguro-b)); width: min(260px, calc(100% - 24px));
+  display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 22px;
+  background: var(--reflexo), var(--vidro-escuro); border: 1px solid rgba(255, 255, 255, .13);
+  box-shadow: var(--brilho), 0 22px 50px -14px rgba(0, 0, 0, .9);
+  animation: mais-sobe .4s var(--mola);
+}
+.mais-menu a { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 15px; font-weight: 800; text-decoration: none; color: var(--texto); }
+.mais-menu a:hover, .mais-menu a:focus-visible { background: rgba(255, 255, 255, .07); }
+.mais-menu a .nav-ic { display: block; width: 22px; height: 22px; color: var(--suave); }
+@keyframes mais-sobe { from { opacity: 0; translate: 0 14px; scale: .96; } }
