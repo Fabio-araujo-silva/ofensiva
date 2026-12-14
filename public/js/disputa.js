@@ -666,7 +666,7 @@ function cabecalho(p) {
   const multi = (V.grupos?.length ?? 0) > 1;
   return h('div', { class: 'cabecalho-secao ds-cab' },
     h('h2', { class: 'secao' }, 'Disputa'),
-    p ? h('button', { class: 'ds-grupo-nome', onClick: () => abrirAjustesGrupo(p), title: 'Ajustes do grupo' }, p.grupo.name ?? p.grupo.nome, h('small', null, `${p.membros.length} ${p.membros.length === 1 ? 'pessoa' : 'pessoas'}`)) : null,
+    p ? h('button', { class: 'ds-grupo-nome', onClick: () => abrirAjustesGrupo(p), title: 'Ajustes do grupo' }, p.grupo.nome, h('small', null, `${p.membros.length} ${p.membros.length === 1 ? 'pessoa' : 'pessoas'}`)) : null,
     p ? h('span', { class: `ds-vivo ${Date.now() - V.vivoEm < 15000 ? 'on' : ''}`, title: 'Atualiza sozinho a cada poucos segundos' }, h('i'), 'ao vivo') : null,
     h('div', { class: 'ds-cab-acoes' },
       multi ? h('select', { class: 'ds-sel-grupo', 'aria-label': 'Grupo', onChange: (ev) => abrirGrupo(Number(ev.target.value)) },
@@ -687,4 +687,45 @@ function cartaoComecar() {
       h('input', { type: 'text', class: 'cresce', maxlength: '40', placeholder: 'Nome do grupo (ex.: Os Imparáveis)', 'data-campo': 'ds-nome-grupo', onInput: (ev) => (nome = ev.target.value), onKeydown: (ev) => { if (ev.key === 'Enter') criar(); } }),
       h('button', { class: 'btn-primario', onClick: criar }, 'Criar grupo')),
     h('p', { class: 'ajuda' }, 'Recebeu um link? É só abrir: o convite aparece aqui depois do login.'));
+}
+
+export function renderDisputa() {
+  const raiz = document.getElementById('disputa');
+  if (!raiz) return;
+  if (!NUVEM) {
+    raiz.replaceChildren(
+      h('div', { class: 'cabecalho-secao' }, h('h2', { class: 'secao' }, 'Disputa')),
+      h('div', { class: 'card ds-comecar' },
+        h('div', { class: 'ds-comecar-arte', 'aria-hidden': 'true' }, '🏆'),
+        h('h3', null, 'A Disputa é da versão online'),
+        h('p', null, 'Ela precisa de contas pra ter amigos: grupos com link de convite, placar ao vivo, bichinhos e troféu da semana. Abra o Ofensiva online (com login do Google) pra disputar — aqui no computador o resto funciona igual.')));
+    return;
+  }
+  const p = V.painel && V.painel.grupo.id === V.grupoId ? V.painel : null;
+  let corpo;
+  if (V.grupos == null && !V.erro) corpo = h('div', { class: 'card ds-carregando' }, h('span', { class: 'ds-vivo on' }, h('i')), 'Carregando a disputa…');
+  else if (!V.grupoId) corpo = cartaoComecar();
+  else if (!p) corpo = h('div', { class: 'card ds-carregando' }, V.erro ? h('span', null, `⚠️ ${V.erro} `, h('button', { class: 'btn-texto', onClick: () => atualizar({ forcar: true }) }, 'tentar de novo')) : 'Carregando o grupo…');
+  else {
+    corpo = h('div', { class: 'ds-grade' },
+      h('div', { class: 'ds-col-a' }, cartaoArena(p), cartaoVersus(p), cartaoMural(p)),
+      h('div', { class: 'ds-col-b' }, cartaoPlacar(p), cartaoTrofeus(p)));
+  }
+  raiz.replaceChildren(cabecalho(p), V.erro && p ? h('p', { class: 'ajuda ds-erro' }, `⚠️ ${V.erro}`) : null, corpo);
+}
+
+/** Liga a Disputa: primeira carga, convite pendente, ritmo do tempo real. */
+export function iniciarDisputa() {
+  renderDisputa();
+  if (!NUVEM) return;
+  const raiz = document.getElementById('disputa');
+  if ('IntersectionObserver' in window && raiz) {
+    new IntersectionObserver((ents) => {
+      const antes = V.visivel;
+      V.visivel = ents.some((x) => x.isIntersecting);
+      if (V.visivel && !antes) { atualizar(); agendar(); }
+    }, { rootMargin: '200px 0px' }).observe(raiz);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') atualizar(); agendar(); });
+  atualizar().then(() => { conferirConvite(); agendar(); });
 }

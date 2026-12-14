@@ -17,6 +17,7 @@ import { renderMaterias } from './materias.js';
 import { renderAgenda, proximosEventos, relativo, aoVirarDia } from './agenda.js';
 import { renderDieta } from './dieta.js';
 import { renderTreino } from './treino-ui.js';
+import { renderDisputa, iniciarDisputa } from './disputa.js';
 import { resumoHsk } from './hsk.js';
 import { temaDe } from './temas.js';
 import { iniciarClaudinho, reagir, mostrarClaudinho } from './claudinho.js';
@@ -63,6 +64,7 @@ function renderTudo() {
   renderAgenda();
   renderDieta();
   renderTreino();
+  renderDisputa();
   renderFoco();
   renderPilula();
   renderBotaoPomodoro();
@@ -1073,6 +1075,7 @@ async function iniciar() {
   if (location.hash.length > 1) requestAnimationFrame(() => document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ behavior: 'instant' }));
   iniciarMovimento();
   iniciarNavMais();
+  iniciarDisputa();
   if (!S.estado.onboardingFeito) abrirOnboarding();
   else setTimeout(() => reagir('abriu'), 2500);
 
