@@ -129,10 +129,14 @@ export function recordeHabito(e, h, hoje) {
   return maiorSequencia(hoje, inicioHabito(e, h), (d) => okDia(prog(e, h, d)));
 }
 
-/** Média do dia entre os hábitos ativos naquele dia (dias de descanso não contam). */
-export function notaDia(e, dia) {
+/**
+ * Média do dia entre os hábitos ativos naquele dia (dias de descanso não contam).
+ * `filtro` (opcional) restringe a conta a alguns hábitos — ex.: só os do macro Treino.
+ */
+export function notaDia(e, dia, filtro = null) {
   let soma = 0, n = 0, reg = false, perfeito = true, algum = false;
   for (const h of ativos(e)) {
+    if (filtro && !filtro(h)) continue;
     if (inicioHabito(e, h) > dia) continue;
     algum = true;
     const r = prog(e, h, dia);
