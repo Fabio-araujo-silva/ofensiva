@@ -97,6 +97,15 @@ CREATE TABLE IF NOT EXISTS trofeus (
   criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (grupo_id, semana)
 );
+CREATE TABLE IF NOT EXISTS grupo_eventos (
+  id BIGSERIAL PRIMARY KEY,
+  grupo_id INTEGER NOT NULL REFERENCES grupos(id) ON DELETE CASCADE,
+  usuario_id INTEGER REFERENCES usuarios(id) ON DELETE CASCADE,
+  tipo TEXT NOT NULL,
+  dados JSONB NOT NULL DEFAULT '{}',
+  em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS grupo_eventos_grupo ON grupo_eventos(grupo_id, id DESC);
 `;
 
 let pool = null;
