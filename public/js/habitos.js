@@ -1,6 +1,7 @@
 // Modelo de hábitos: tipos, progresso do dia, ofensivas e descrições.
 // Tudo aqui é puro (sem DOM) — também roda no Node (scripts/demo.mjs).
 import { somaDias, fmt, uid, pad } from './util.js';
+import { normalizarNutricao } from './nutri.js';
 
 export const TIPOS = {
   numero: { nome: 'Número com meta', exemplo: 'água em ml, passos, minutos, horas' },
@@ -293,6 +294,7 @@ export function normalizar(e) {
   e.filmes = Array.isArray(e.filmes) ? e.filmes.filter((f) => f && f.titulo) : [];
   e.sessoes = Array.isArray(e.sessoes) ? e.sessoes.map(detalharSessao) : [];
   e.pomodoro = { config: {}, timer: null, ciclo: 0, cicloDia: null, proxima: 'foco', tag: null, assunto: null, ...(e.pomodoro || {}) };
+  normalizarNutricao(e);
   return e;
 }
 
