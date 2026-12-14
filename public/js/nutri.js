@@ -11,3 +11,16 @@ import { diffDias } from './util.js';
 
 /** 1 kg de gordura corporal ≈ 7.700 kcal. */
 export const KCAL_POR_KG = 7700;
+
+export const METAS_PADRAO = { kcal: 2000, p: 150, c: 200, g: 60, aguaMl: 3000, creatinaG: 5 };
+
+/** Deixa e.nutricao no formato atual (sem apagar nada do que já existe). */
+export function normalizarNutricao(e) {
+  const n = e.nutricao && typeof e.nutricao === 'object' ? e.nutricao : {};
+  n.corpo = n.corpo && typeof n.corpo === 'object' ? n.corpo : {};
+  n.metas = { ...METAS_PADRAO, ...(n.metas && typeof n.metas === 'object' ? n.metas : {}) };
+  n.dias = n.dias && typeof n.dias === 'object' ? n.dias : {};
+  for (const d of Object.values(n.dias)) if (d && !Array.isArray(d.itens)) d.itens = [];
+  e.nutricao = n;
+  return n;
+}
