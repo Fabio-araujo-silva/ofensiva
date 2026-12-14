@@ -194,3 +194,42 @@ export async function removerMembro(c, grupoId, usuarioId, alvoId) {
   if (!alvo) throw new ErroDisputa(404, 'Essa pessoa não está no grupo.');
   return tirar(c, g, Number(alvoId), 'removido', usuarioId);
 }
+
+// ---------- bichinhos ----------
+
+const bichoPublico = (b) => ({ id: b.id, dono: b.usuario_id, especie: b.especie, nome: b.nome, cor: b.cor, acessorio: b.acessorio || 'nenhum', criadoEm: b.criado_em });
+
+export async function meusBichinhos(c, usuarioId) {
+  return (await c.query('SELECT * FROM bichinhos WHERE usuario_id = $1 ORDER BY criado_em', [usuarioId])).rows.map(bichoPublico);
+}
+
+export async function criarBichinho(c, usuarioId, corpo) {
+  const b = bichinhoValido(corpo);
+  if (!b) throw new ErroDisputa(400, 'Escolha a espécie, a cor e um nome (até 20 letras).');
+  const n = (await c.query('SELECT count(*) AS n FROM bichinhos WHERE usuario_id = $1', [usuarioId])).rows[0].n;
+  if (n >= MAX_BICHINHOS) throw new ErroDisputa(422, `Cada pessoa cuida de até ${MAX_BICHINHOS} bichinhos.`);
+  const novo = (await c.query(
+    'INSERT INTO bichinhos (usuario_id, especie, nome, cor, acessorio) VALUES ($1, $2, $3, $4, $5) RETURNING *',
+    [usuarioId, b.especie, b.nome, b.cor, b.acessorio],
+  )).rows[0];
+  await anunciar(c, usuarioId, 'adotou', { nome: b.nome, especie: b.especie });
+  return bichoPublico(novo);
+}
+
+export async function editarBichinho(c, usuarioId, id, corpo) {
+  const b = bichinhoValido(corpo);
+  if (!b) throw new ErroDisputa(400, 'Escolha a espécie, a cor e um nome (até 20 letras).');
+  const r = (await c.query(
+    'UPDATE bichinhos SET especie = $3, nome = $4, cor = $5, acessorio = $6, atualizado_em = now() WHERE id = $1 AND usuario_id = $2 RETURNING *',
+    [Number(id) || 0, usuarioId, b.especie, b.nome, b.cor, b.acessorio],
+  )).rows[0];
+  if (!r) throw new ErroDisputa(404, 'Bichinho não encontrado.');
+  return bichoPublico(r);
+}
+
+export async function soltarBichinho(c, usuarioId, id) {
+  const r = await c.query('DELETE FROM bichinhos WHERE id = $1 AND usuario_id = $2', [Number(id) || 0, usuarioId]);
+  if (!r.rowCount) throw new ErroDisputa(404, 'Bichinho não encontrado.');
+  // o "atualizado_em" de quem ficou muda pra versão do grupo perceber que um saiu
+  await c.query('UPDATE bichinhos SET atualizado_em = now() WHERE usuario_id = $1', [usuarioId]);
+}
