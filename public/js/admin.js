@@ -71,7 +71,7 @@ function desenhar(d) {
           h('td', null, a.como),
           h('td', null, onde(a)),
           h('td', null, a.dispositivo || '—'),
-          h('td', null, a.navegador || '—')))))))),
+          h('td', null, a.navegador || '—'))))))),
   );
 }
 
