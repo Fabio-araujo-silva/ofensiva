@@ -140,6 +140,21 @@ export function aplicarShape(estado, dia, totais, anterior) {
     }
   }
 
+  // a aba Dieta mostra o dia do Shape inteiro (kcal, macros, gasto, meta): fica guardado à parte,
+  // e é sempre a última versão que o Shape mandou (lá é a fonte da verdade da comida)
+  if ('kcal' in totais || totais.dieta) {
+    estado.nutricao = estado.nutricao && typeof estado.nutricao === 'object' ? estado.nutricao : {};
+    estado.nutricao.dias = estado.nutricao.dias && typeof estado.nutricao.dias === 'object' ? estado.nutricao.dias : {};
+    const nd = (estado.nutricao.dias[dia] ??= { itens: [] });
+    const novo = { kcal: totais.kcal ?? 0, ...(totais.dieta ?? {}), ...('ml' in totais ? { ml: totais.ml } : {}) };
+    // o JSONB do Postgres reordena as chaves: compara campo a campo, não o texto
+    const ordenado = (o) => JSON.stringify(Object.entries(o ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)));
+    if (ordenado(nd.shape) !== ordenado(novo)) {
+      nd.shape = novo;
+      mudou = true;
+    }
+  }
+
   if (!Object.keys(d).length) delete estado.dias[dia];
   return { mudou, habitos };
 }
