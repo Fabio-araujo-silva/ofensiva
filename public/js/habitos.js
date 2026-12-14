@@ -2,6 +2,7 @@
 // Tudo aqui é puro (sem DOM) — também roda no Node (scripts/demo.mjs).
 import { somaDias, fmt, uid, pad } from './util.js';
 import { normalizarNutricao } from './nutri.js';
+import { normalizarTreino } from './treino.js';
 
 export const TIPOS = {
   numero: { nome: 'Número com meta', exemplo: 'água em ml, passos, minutos, horas' },
@@ -295,6 +296,7 @@ export function normalizar(e) {
   e.sessoes = Array.isArray(e.sessoes) ? e.sessoes.map(detalharSessao) : [];
   e.pomodoro = { config: {}, timer: null, ciclo: 0, cicloDia: null, proxima: 'foco', tag: null, assunto: null, ...(e.pomodoro || {}) };
   normalizarNutricao(e);
+  normalizarTreino(e);
   return e;
 }
 
