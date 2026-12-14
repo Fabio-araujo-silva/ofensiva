@@ -71,3 +71,7 @@ button.st-dia:hover { background: rgba(255, 255, 255, .05); }
 .trio-mini .tm.apagada { color: var(--apagado); }
 .trio-mini .tm .fogo { width: 17px; height: 17px; }
 @media (max-width: 420px) { .trio-mini { gap: 5px; } .trio-mini .tm { font-size: 13.5px; } .trio-mini .tm .fogo { width: 15px; height: 15px; } }
+
+/* editor do hábito: escolha do macro */
+.macros-seg { flex-wrap: wrap; border-radius: 18px; }
+.macros-seg button { flex: 1 1 auto; white-space: nowrap; padding: 8px 10px; }

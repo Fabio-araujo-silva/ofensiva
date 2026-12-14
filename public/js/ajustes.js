@@ -5,6 +5,7 @@ import { h, svg, ICONES, uid, numeroLivre, hojeISO, fmt } from './util.js';
 import { S, mudar, render, abrirModal, avisar, botaoConfirmar, copiaRecuperavel, restaurarRecuperavel, descartarRecuperavel } from './store.js';
 import { TIPOS, PALETA, instanciar, descricaoMeta, normalizar } from './habitos.js';
 import { SUGESTOES, modeloVazio } from './sugestoes.js';
+import { MACROS, macroSugerido, macroDe } from './macros.js';
 
 const EMOJIS = ['💧', '👟', '📚', '🏋️', '📖', '😴', '🧘', '🗣️', '💻', '🥗', '✍️', '🤸', '🏮', '🎸', '🧠', '🏃', '🚴', '🍎', '☀️', '🧹', '💊', '📵', '🎨', '⭐'];
 
@@ -32,6 +33,7 @@ export function abrirEditor(base, { novo = false, aoSalvar }) {
         h('div', { class: 'campo' }, h('label', null, 'Emoji'), emoji)),
       emojis,
       h('div', { class: 'campo' }, h('span', { class: 'rot' }, 'Cor do gráfico'), cores),
+      escolhaMacro(w, desenhar),
       novo
         ? h('div', { class: 'campo' }, h('span', { class: 'rot' }, 'Tipo'),
             h('div', { class: 'tipos' }, Object.entries(TIPOS).map(([k, t]) =>
@@ -61,6 +63,31 @@ export function abrirEditor(base, { novo = false, aoSalvar }) {
   const modal = abrirModal(novo ? 'Novo hábito' : `Editar ${base.nome || 'hábito'}`, area, {
     pe: [h('button', { class: 'btn-secundario', onClick: () => modal.fechar() }, 'Cancelar'), h('button', { class: 'btn-primario', onClick: salvar }, 'Salvar')],
   });
+}
+
+/**
+ * Em qual dos 3 macros (Estudo, Treino, Dieta) o hábito conta, ou fora deles.
+ * "Automático" segue o nome do hábito (w.macro fica sem valor).
+ */
+function escolhaMacro(w, desenhar) {
+  const sugerido = macroSugerido(w);
+  const atual = w.macro ?? 'auto';
+  const nomeSug = MACROS.find((m) => m.id === sugerido)?.nome ?? 'fora';
+  const opcoes = [
+    { id: 'auto', rot: `Automático (${nomeSug})`, cor: '#aaaab9' },
+    ...MACROS.map((m) => ({ id: m.id, rot: `${m.emoji} ${m.nome}`, cor: m.cor })),
+    { id: 'fora', rot: 'Fora', cor: '#77778a' },
+  ];
+  return h('div', { class: 'campo' },
+    h('span', { class: 'rot' }, 'Conta pra qual ofensiva?'),
+    h('div', { class: 'segmentos macros-seg' }, opcoes.map((o) => h('button', {
+      class: atual === o.id ? 'on' : '',
+      style: { '--c': o.cor },
+      onClick: () => { if (o.id === 'auto') delete w.macro; else w.macro = o.id; desenhar(); },
+    }, o.rot))),
+    h('p', { class: 'ajuda' }, macroDe(w)
+      ? `Entra no % do dia de ${MACROS.find((m) => m.id === macroDe(w)).nome} e na Disputa.`
+      : 'Fica fora das 3 ofensivas e da Disputa (continua no registro e no mapa do ano).'));
 }
 
 /** "0,049" ou "0.049" → 0.049 (fatores pequenos: aqui o ponto nunca é separador de milhar). */
