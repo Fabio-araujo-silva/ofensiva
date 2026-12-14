@@ -165,9 +165,14 @@ const MAX_HISTORICO = 150;
  */
 export function importarTreinos(e, { treinos = [], rotinas = [] }) {
   const t = normalizarTreino(e);
-  const ids = new Set(t.historico.map((x) => x.id));
-  const novos = treinos.filter((x) => x && !ids.has(x.id));
-  t.historico = [...novos, ...t.historico.filter((x) => !treinos.some((n) => n.id === x.id)), ...treinos.filter((x) => ids.has(x.id))]
+  const porId = new Map(t.historico.map((x) => [x.id, x]));
+  let novos = 0;
+  for (const x of treinos) {
+    if (!x?.id) continue;
+    if (!porId.has(x.id)) novos++;
+    porId.set(x.id, x);
+  }
+  t.historico = [...porId.values()]
     .sort((a, b) => (a.dia === b.dia ? (b.minuto ?? 0) - (a.minuto ?? 0) : a.dia < b.dia ? 1 : -1))
     .slice(0, MAX_HISTORICO);
   for (const r of rotinas) {
@@ -176,7 +181,7 @@ export function importarTreinos(e, { treinos = [], rotinas = [] }) {
     else t.rotinas.push(r);
   }
   t.importadoEm = Date.now();
-  return { novosTreinos: novos.length, rotinas: t.rotinas.length };
+  return { novosTreinos: novos, rotinas: t.rotinas.length };
 }
 
 /**
