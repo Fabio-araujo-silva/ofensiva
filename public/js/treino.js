@@ -65,13 +65,16 @@ const LB = 0.45359237;
 const MILHA = 1609.344;
 const num = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v));
 
-/** Uma série limpa: { tipo, kg, reps, seg, m } (só números de verdade, com teto). */
+/** Uma série limpa: { tipo, kg, reps, seg, m } e, numa faixa de repetições, `ate` (o topo: 8–10 → reps 8, ate 10). */
 export function serieLimpa(s) {
   const lim = (v, max) => (Number.isFinite(v) && v >= 0 ? Math.min(max, Math.round(v * 10) / 10) : null);
-  return {
+  const serie = {
     tipo: ['warmup', 'normal', 'failure', 'dropset'].includes(s?.tipo) ? s.tipo : 'normal',
     kg: lim(s?.kg, 1000), reps: lim(s?.reps, 1000), seg: lim(s?.seg, 86400), m: lim(s?.m, 1e6),
   };
+  const ate = lim(s?.ate, 1000);
+  if (ate != null && serie.reps != null && ate > serie.reps) serie.ate = ate;
+  return serie;
 }
 
 /**
@@ -111,7 +114,8 @@ export function treinosDoCsv(texto) {
     .sort((a, b) => (a.dia === b.dia ? b.minuto - a.minuto : a.dia < b.dia ? 1 : -1));
 }
 
-const chaveTitulo = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'treino';
+/** "Push 1" → "push-1" (pra achar a mesma rotina vinda de outro jeito). */
+export const chaveTitulo = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'treino';
 
 /**
  * Os treinos feitos viram rotinas: uma por título ("Push 1", "Pull 1"…), com os
@@ -152,6 +156,93 @@ export function treinoDaApi(w, fuso) {
   if (!Number.isFinite(ini)) return null;
   const min = Number.isFinite(fim) ? Math.round((fim - ini) / 60000) : null;
   return { id: `hevy:${w?.id}`, titulo: String(w?.title ?? 'Treino').slice(0, 80), dia: diaNoFuso(ini, fuso), minuto: null, duracaoMin: min > 0 && min < 1440 ? min : null, exercicios: exerciciosDaApi(w?.exercises) };
+}
+
+// ---------- o texto da página de uma rotina do Hevy (o link de compartilhar, sem Pro) ----------
+// A página hevy.com/routine/… mostra a rotina pra qualquer um. Copiando tudo (Ctrl+A, Ctrl+C) vem:
+//   Pull 1                               ← título
+//   Puxada Alta (Cabo)                   ← exercício
+//   6 séries · 3–10 repetições           ← séries (ou "2 séries", "1 série · 15 repetições", "3 sets · 8 reps")
+//   Descanse 3 min 0 s                   ← descanso (opcional)
+//   Variar pegada                        ← anotação (opcional, até o próximo exercício)
+//   …  Criada por / Duração estimada 1 h 2 min / músculos (o rodapé)
+// Dá pra colar várias páginas seguidas: cada rodapé fecha uma rotina.
+
+const RX_SERIES = /^(\d{1,2})\s+(?:s[ée]ries?|sets?)\b(?:\s*[·•-]\s*(.+))?$/i;
+const RX_DESCANSO = /^(?:descanse|descanso|rest)\b/i;
+const RX_RODAPE = /^(?:criada por|created by|salvar rotina|save routine|copiar link|copy routine link|resumo da rotina|routine summary|dura[çc][ãa]o estimada|estimated duration)\b/i;
+const RX_ROTULO = /^(?:superset|super-?s[ée]rie)$/i;
+
+/** "3 min 0 s", "1 min 35 s", "90s", "2min" → segundos */
+function segundosDe(t) {
+  const min = /(\d+)\s*min/i.exec(t), s = /(\d+)\s*s(?:eg|ec)?\b/i.exec(t);
+  const total = (min ? Number(min[1]) * 60 : 0) + (s ? Number(s[1]) : 0);
+  return total > 0 ? total : null;
+}
+
+/** "3–10 repetições" → { reps: 3, ate: 10 }; "12 reps" → { reps: 12 }; "30 s" → { seg: 30 } */
+function alvoDaSerie(t) {
+  if (!t) return {};
+  const r = /(\d+)\s*(?:[–—-]\s*(\d+))?\s*(?:repeti|reps?\b)/i.exec(t);
+  if (r) return { reps: Number(r[1]), ate: r[2] ? Number(r[2]) : null };
+  const seg = segundosDe(t);
+  return seg ? { seg } : {};
+}
+
+/** "1 h 21 min" → 81 */
+function minutosDe(t) {
+  const hh = /(\d+)\s*h\b/i.exec(t), mm = /(\d+)\s*min/i.exec(t);
+  const total = (hh ? Number(hh[1]) * 60 : 0) + (mm ? Number(mm[1]) : 0);
+  return total > 0 && total < 600 ? total : null;
+}
+
+/**
+ * O texto copiado de uma ou mais páginas de rotina do Hevy → rotinas do app
+ * [{ id, titulo, exercicios: [{ titulo, series, descansoSeg, nota }], duracaoMin, fonte: 'link' }].
+ * Sem nenhum exercício reconhecível → [].
+ */
+export function rotinasDoTexto(texto) {
+  const linhas = String(texto ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const rotinas = [];
+  let rot = null, ex = null, noRodape = false;
+  for (let i = 0; i < linhas.length; i++) {
+    const l = linhas[i];
+    const series = RX_SERIES.exec(l);
+    if (series) {
+      // o nome do exercício é a linha de cima; se a de cima dela não é nada da rotina aberta, é o título de uma nova
+      const nome = linhas[i - 1];
+      if (!nome || RX_SERIES.test(nome)) continue;
+      if (!rot || noRodape) {
+        let j = i - 2;
+        while (j >= 0 && RX_ROTULO.test(linhas[j])) j--;
+        rot = { titulo: (linhas[j] ?? 'Rotina do Hevy').slice(0, 80), exercicios: [], duracaoMin: null };
+        rotinas.push(rot);
+        noRodape = false;
+      } else if (ex?.nota.at(-1) === nome) ex.nota.pop(); // o nome tinha entrado como anotação do anterior
+      const n = Math.min(40, Number(series[1]));
+      const alvo = alvoDaSerie(series[2]);
+      ex = { titulo: nome.slice(0, 80), series: Array.from({ length: n }, () => serieLimpa({ tipo: 'normal', ...alvo })), descansoSeg: null, nota: [] };
+      rot.exercicios.push(ex);
+      continue;
+    }
+    if (!rot) continue;
+    if (RX_RODAPE.test(l)) {
+      noRodape = true;
+      if (/dura|estimated/i.test(l)) rot.duracaoMin ??= minutosDe(linhas[i + 1] ?? '') ?? minutosDe(l);
+      continue;
+    }
+    if (noRodape || !ex) continue;
+    if (RX_DESCANSO.test(l)) { ex.descansoSeg ??= segundosDe(l); continue; }
+    if (RX_ROTULO.test(l)) continue;
+    ex.nota.push(l);
+  }
+  return rotinas.filter((r) => r.exercicios.length).map((r) => ({
+    id: `link:${chaveTitulo(r.titulo)}`,
+    titulo: r.titulo,
+    exercicios: r.exercicios.slice(0, 40).map((x) => ({ titulo: x.titulo, series: x.series, descansoSeg: x.descansoSeg, nota: x.nota.join(' · ').slice(0, 200) || null })),
+    duracaoMin: r.duracaoMin,
+    vezes: 0, ultima: null, fonte: 'link',
+  }));
 }
 
 // ---------- importar e escolher ----------
@@ -206,9 +297,11 @@ export function resumoSeries(ex) {
   const validas = (ex?.series ?? []).filter((s) => s.tipo !== 'warmup');
   if (!validas.length) return 'sem séries';
   const reps = validas.map((s) => s.reps).filter((r) => r > 0);
+  const topos = validas.map((s) => s.ate ?? s.reps).filter((r) => r > 0); // "8–10" guarda o 10 em `ate`
   const kgs = validas.map((s) => s.kg).filter((k) => k > 0);
   const seg = validas.map((s) => s.seg).filter((k) => k > 0);
-  const faixa = reps.length ? (Math.min(...reps) === Math.max(...reps) ? `${Math.round(reps[0])}` : `${Math.round(Math.min(...reps))}–${Math.round(Math.max(...reps))}`) : seg.length ? `${Math.round(Math.max(...seg))} s` : '';
+  const [menor, maior] = reps.length ? [Math.round(Math.min(...reps)), Math.round(Math.max(...topos))] : [];
+  const faixa = reps.length ? (menor === maior ? `${menor}` : `${menor}–${maior}`) : seg.length ? `${Math.round(Math.max(...seg))} s` : '';
   return `${validas.length} × ${faixa || '—'}${kgs.length ? ` · até ${fmtKg(Math.max(...kgs))}` : ''}`;
 }
 

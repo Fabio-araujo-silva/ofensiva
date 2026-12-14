@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { normalizar } from '../public/js/habitos.js';
 import {
   lerCsv, dataDoCsv, treinosDoCsv, rotinasDosTreinos, rotinaDaApi, treinoDaApi, importarTreinos, treinoDoDia, resumoSeries, volume, totalSeries,
+  rotinasDoTexto,
 } from '../public/js/treino.js';
 
 const CSV = [
@@ -69,4 +70,79 @@ test('importar duas vezes não duplica, e o treino do dia vem do plano ou da esc
   e.treino.dias['2026-12-14'] = { rotinaId: 'r:pull-1' };
   assert.equal(treinoDoDia(e, '2026-12-14').rotina.titulo, 'Pull 1');
   assert.equal(treinoDoDia(e, '2026-12-14').doPlano, false);
+});
+
+// o texto copiado de duas páginas de rotina do Hevy (o link de compartilhar), coladas uma atrás da outra
+const PAGINAS = `Feed
+Rotinas
+Desbloquear
+
+fulano
+Costas A
+Superset
+
+Remada Curvada (Barra)
+
+4 séries · 8–10 repetições
+
+Descanse 2 min 30 s
+
+Pegada pronada
+segurar 1 s em cima
+
+Barra Fixa
+
+1 série · 12 repetições
+
+Prancha
+
+3 séries · 45 s
+
+Criada por
+
+fulano
+
+Resumo da rotina
+Exercícios
+3
+Total de séries
+8
+Duração estimada
+
+0 h 50 min
+
+Músculo
+Séries
+Dorsais
+5
+Feed
+fulano
+Pernas B
+Agachamento Livre
+
+2 séries
+
+Descanse 3 min 0 s
+Criada por
+fulano
+`;
+
+test('rotinas do texto da página do Hevy: séries, faixa, descanso, anotação, duração e várias páginas', () => {
+  const rs = rotinasDoTexto(PAGINAS);
+  assert.deepEqual(rs.map((r) => r.titulo), ['Costas A', 'Pernas B']);
+  const [a, b] = rs;
+  assert.equal(a.id, 'link:costas-a');
+  assert.equal(a.duracaoMin, 50);
+  assert.deepEqual(a.exercicios.map((x) => x.titulo), ['Remada Curvada (Barra)', 'Barra Fixa', 'Prancha']);
+  const [remada, barra, prancha] = a.exercicios;
+  assert.equal(resumoSeries(remada), '4 × 8–10');
+  assert.equal(remada.descansoSeg, 150);
+  assert.equal(remada.nota, 'Pegada pronada · segurar 1 s em cima');
+  assert.equal(resumoSeries(barra), '1 × 12');
+  assert.equal(barra.nota, null);
+  assert.equal(resumoSeries(prancha), '3 × 45 s');
+  assert.equal(b.exercicios.length, 1);
+  assert.equal(resumoSeries(b.exercicios[0]), '2 × —');
+  assert.equal(b.exercicios[0].descansoSeg, 180);
+  assert.deepEqual(rotinasDoTexto('nada de treino aqui\nsó texto'), []);
 });
