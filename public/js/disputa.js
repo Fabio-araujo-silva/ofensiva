@@ -48,7 +48,8 @@ async function api(caminho, { metodo = 'GET', corpo } = {}) {
     body: corpo ? JSON.stringify(corpo) : undefined,
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ErroApi(r.status, j.erro || j.mensagem || `Erro ${r.status}`);
+  // erros de login vêm como { erro: 'entrar', mensagem }: a mensagem é o que dá pra mostrar
+  if (!r.ok) throw new ErroApi(r.status, j.mensagem || j.erro || `Erro ${r.status}`);
   return j;
 }
 
