@@ -328,3 +328,45 @@ function cartaoVersus(p) {
       [eu, amigo].map((m) => h('div', { class: 'vs-resumo' }, h('b', null, m.id === p.eu ? 'Seu dia' : `Dia de ${m.nome}`),
         resumoDoDia(m.resumo).length ? h('ul', null, resumoDoDia(m.resumo).map((t) => h('li', null, t))) : h('p', { class: 'ajuda' }, m.resumo ? 'Nada registrado hoje ainda.' : 'Ainda não abriu o app online.')))));
 }
+
+// ---------------------------------------------------------------------
+// a arena: os bichinhos de todo mundo andando e interagindo
+// ---------------------------------------------------------------------
+const INTERACOES = [
+  { id: 'carinho', emoji: '💕', nome: 'Carinho', verbo: 'fez carinho em' },
+  { id: 'cutucar', emoji: '👉', nome: 'Cutucar', verbo: 'cutucou' },
+  { id: 'torcer', emoji: '📣', nome: 'Torcer', verbo: 'torceu por' },
+  { id: 'provocar', emoji: '😜', nome: 'Provocar', verbo: 'provocou' },
+  { id: 'festa', emoji: '🎉', nome: 'Festa', verbo: 'fez festa com' },
+];
+const BRINCADEIRAS = ['💕', '⚽', '🎵', '✨', '💬', '🍪', '🫶', '❓'];
+
+const arena = { el: null, bichos: new Map(), timer: null, menu: null };
+
+/** Um ponto aleatório dentro da arena (em %), longe das bordas. */
+const pontoQualquer = () => ({ x: 8 + Math.random() * 84, y: 22 + Math.random() * 62 });
+
+function moverPara(b, x, y) {
+  b.x = Math.max(6, Math.min(94, x)); b.y = Math.max(18, Math.min(88, y));
+  b.el.style.left = `${b.x}%`;
+  b.el.style.top = `${b.y}%`;
+  b.el.classList.toggle('vira', x < b.xAntes);
+  b.xAntes = b.x;
+}
+
+/** Um emoji que sobe de cima de um bichinho e some. */
+function estourar(b, emoji, n = 1) {
+  for (let i = 0; i < n; i++) {
+    const s = h('span', { class: 'ar-emoji', style: { '--dx': `${(Math.random() - 0.5) * 40}px`, animationDelay: `${i * 90}ms` } }, emoji);
+    b.el.append(s);
+    setTimeout(() => s.remove(), 1700 + i * 90);
+  }
+}
+
+/** Uma fala curtinha em cima do bichinho. */
+function falar(b, texto, ms = 2600) {
+  b.el.querySelector('.ar-fala')?.remove();
+  const f = h('span', { class: 'ar-fala' }, texto);
+  b.el.append(f);
+  setTimeout(() => f.remove(), ms);
+}
