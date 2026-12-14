@@ -192,7 +192,7 @@ function cartaoAgua(agua) {
     h('div', { class: 'dt-cab' }, h('h3', null, '💧 Água'), h('span', { class: 'dt-pilula' }, `${pct(f)}`)),
     h('div', { class: 'dt-agua-corpo' },
       h('div', { class: 'dt-copo', style: { '--f': f.toFixed(3) }, role: 'img', 'aria-label': `${litros(agua.ml)} de ${litros(agua.metaMl)}` },
-        h('div', { class: 'dt-copo-agua' }, h('i'), h('i'))),
+        f > 0 ? h('div', { class: 'dt-copo-agua' }, h('i'), h('i')) : null),
       h('div', { class: 'dt-agua-info' },
         h('div', { class: 'dt-agua-num' }, h('b', null, litros(agua.ml)), h('span', null, ` de ${litros(agua.metaMl)}`)),
         h('p', { class: 'ajuda' }, f >= 1 ? 'Meta batida 🎉' : `Faltam ${litros(agua.metaMl - agua.ml)}${agua.par ? '' : ' (sem hábito de água: fica guardado na dieta)'}.`),
