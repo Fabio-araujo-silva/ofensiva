@@ -94,7 +94,10 @@ function alternarCreatina() {
 
 /** O saldo do dia em destaque: déficit (verde) ou superávit (laranja), e o que resta da meta. */
 function cartaoSaldo(s) {
-  const { consumo, gasto, saldo, tipo, meta, resta } = s;
+  const { consumo, gasto, meta, resta } = s;
+  // sem nada lançado, o "déficit" seria só o gasto inteiro: melhor não chamar de saldo ainda
+  const saldo = consumo.kcal > 0 ? s.saldo : null;
+  const tipo = saldo == null ? null : s.tipo;
   const max = Math.max(consumo.kcal, gasto?.total ?? 0, meta, 1);
   const rotulo = tipo === 'deficit' ? 'déficit' : tipo === 'superavit' ? 'superávit' : tipo === 'equilibrio' ? 'no zero a zero' : 'saldo';
   const gramas = saldo == null ? null : Math.round((saldo / KCAL_POR_KG) * 1000);
@@ -104,7 +107,7 @@ function cartaoSaldo(s) {
         h('div', { class: 'rotulo' }, saldo == null ? 'Comida do dia' : `Saldo · ${rotulo}`),
         h('div', { class: 'dt-saldo-num' }, saldo == null ? kcal(consumo.kcal) : `${sinal(saldo)} kcal`),
         h('p', { class: 'dt-saldo-sub' }, saldo == null
-          ? 'Preencha peso, altura e sexo pra ver quanto o corpo gastou e o saldo do dia.'
+          ? gasto ? `O corpo gasta ≈ ${kcal(gasto.total)} hoje. Lance o que comer pra ver o saldo.` : 'Preencha peso, altura e sexo pra ver quanto o corpo gastou e o saldo do dia.'
           : tipo === 'deficit' ? `Comeu menos do que gastou: ≈ ${fmt(Math.abs(gramas), 0)} g de gordura a menos.`
           : tipo === 'superavit' ? `Comeu mais do que gastou: ≈ ${fmt(gramas, 0)} g a mais.`
           : 'Comeu quase exatamente o que gastou.')),
@@ -116,7 +119,7 @@ function cartaoSaldo(s) {
       h('div', { class: 'dt-barra comeu' }, h('span', null, 'Comeu'), h('div', { class: 'dt-trilho' }, h('i', { style: { width: `${(consumo.kcal / max) * 100}%` } })), h('b', null, kcal(consumo.kcal))),
       gasto ? h('div', { class: 'dt-barra gastou' }, h('span', null, 'Gastou'), h('div', { class: 'dt-trilho' }, h('i', { style: { width: `${(gasto.total / max) * 100}%` } })), h('b', null, kcal(gasto.total))) : null,
       h('div', { class: 'dt-barra meta' }, h('span', null, 'Meta'), h('div', { class: 'dt-trilho' }, h('i', { style: { width: `${(meta / max) * 100}%` } })), h('b', null, kcal(meta)))),
-    saldo == null ? h('button', { class: 'btn-primario dt-cta', onClick: abrirCorpo }, 'Preencher meu corpo') : null);
+    !gasto ? h('button', { class: 'btn-primario dt-cta', onClick: abrirCorpo }, 'Preencher meu corpo') : null);
 }
 
 const PARCELAS = [
