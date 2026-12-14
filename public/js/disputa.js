@@ -219,3 +219,30 @@ function abrirNovoGrupo() {
   const ok = () => { modal.fechar(); criarGrupo(nome); };
   const modal = abrirModal('Novo grupo', area, { pe: [h('button', { class: 'btn-secundario', onClick: () => modal.fechar() }, 'Cancelar'), h('button', { class: 'btn-primario', onClick: ok }, 'Criar')] });
 }
+
+// ---------------------------------------------------------------------
+// pedacinhos
+// ---------------------------------------------------------------------
+const CORES_PESSOA = ['#ff9a3c', '#8ec5f5', '#a6dd8f', '#f4a3b0', '#d6a6e6', '#f0dc82', '#86d0c5', '#ef8a8a'];
+const corDe = (p, id) => CORES_PESSOA[Math.max(0, p?.membros.findIndex((m) => m.id === id)) % CORES_PESSOA.length];
+
+/** Foto do Google (sem mandar de onde veio) ou a inicial do nome. */
+function rosto(m, cor = '#ff9a3c') {
+  const ini = h('span', { class: 'ds-rosto', style: { '--c': cor }, title: m.nome }, (m.nome || '?').slice(0, 1).toUpperCase());
+  if (!m.foto) return ini;
+  const img = h('img', { class: 'ds-rosto', src: m.foto, alt: '', referrerpolicy: 'no-referrer', loading: 'lazy', title: m.nome, style: { '--c': cor } });
+  img.addEventListener('error', () => img.replaceWith(ini), { once: true });
+  return img;
+}
+
+/** "agora", "há 5 min", "há 2 h", "ontem"… */
+function haQuanto(iso) {
+  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  if (s < 50) return 'agora';
+  if (s < 3600) return `há ${Math.round(s / 60)} min`;
+  if (s < 86400) return `há ${Math.round(s / 3600)} h`;
+  return s < 172800 ? 'ontem' : `há ${Math.round(s / 86400)} dias`;
+}
+
+const nomeDe = (p, id) => (id === p.eu ? 'Você' : p.membros.find((m) => m.id === id)?.nome ?? 'Alguém');
+const macroOf = (resumo, id) => resumo?.macros?.[id] ?? { tem: false, ofensiva: 0, hoje: 0, dias: {} };
