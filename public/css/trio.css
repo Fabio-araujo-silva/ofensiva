@@ -61,3 +61,6 @@ button.st-dia:hover { background: rgba(255, 255, 255, .05); }
   .trio-comparar { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
   .st-barras > i { width: 5px; }
 }
+
+/* os chips de cada hábito ganham a cor do macro (sem macro: neutro) */
+.chips-ofensiva .chip-of { border-left: 3px solid var(--c, transparent); }
