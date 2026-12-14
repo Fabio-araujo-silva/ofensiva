@@ -279,3 +279,39 @@ function cartaoSemana(e) {
       ? `${ac.diasComConta} ${ac.diasComConta === 1 ? 'dia' : 'dias'} com conta. ${ac.soma < 0 ? 'Déficit' : 'Superávit'} acumulado ≈ ${fmt(Math.abs(ac.kg), 2)} kg de gordura (7.700 kcal = 1 kg).`
       : 'O saldo aparece quando há comida lançada e o corpo preenchido.'));
 }
+
+// ---------------------------------------------------------------------
+// ajustes: corpo e metas
+// ---------------------------------------------------------------------
+
+/** Peso, altura, sexo e nascimento: o mínimo pra calcular o gasto do dia. */
+function abrirCorpo() {
+  const e = S.estado;
+  const c = e.nutricao.corpo ?? {};
+  const w = { sexo: c.sexo ?? '', peso: c.pesoKg ? fmt(c.pesoKg) : '', altura: c.alturaCm ? String(c.alturaCm) : '', nasc: e.perfil.nascimento || '' };
+  const area = h('div', { class: 'dt-modal' });
+  const desenhar = () => area.replaceChildren(
+    h('p', { class: 'ajuda' }, 'Fica só na sua conta. Serve pra estimar o gasto do dia (Mifflin-St Jeor + passos, escadas e treino), como no Shape.'),
+    h('div', { class: 'campo' }, h('span', { class: 'rot' }, 'Sexo (pra fórmula do basal)'),
+      h('div', { class: 'segmentos' }, [['m', 'Masculino'], ['f', 'Feminino']].map(([v, rot]) =>
+        h('button', { class: w.sexo === v ? 'on' : '', onClick: () => { w.sexo = v; desenhar(); } }, rot)))),
+    h('div', { class: 'linha' },
+      h('div', { class: 'campo cresce' }, h('label', null, 'Peso (kg)'), h('input', { type: 'text', inputmode: 'decimal', value: w.peso, placeholder: 'ex.: 80', onInput: (ev) => (w.peso = ev.target.value) })),
+      h('div', { class: 'campo cresce' }, h('label', null, 'Altura (cm)'), h('input', { type: 'text', inputmode: 'numeric', value: w.altura, placeholder: 'ex.: 175', onInput: (ev) => (w.altura = ev.target.value) }))),
+    h('div', { class: 'campo' }, h('label', null, 'Data de nascimento'), h('input', { type: 'date', class: 'entrada', value: w.nasc, max: S.hoje, min: '1900-01-01', onChange: (ev) => (w.nasc = ev.target.value) })));
+  desenhar();
+  const salvar = () => {
+    const peso = numeroLivre(w.peso), altura = numeroLivre(w.altura);
+    if (!w.sexo) return avisar('Escolha o sexo');
+    if (!(peso >= 25 && peso <= 350)) return avisar('Peso entre 25 e 350 kg');
+    if (!(altura >= 100 && altura <= 250)) return avisar('Altura entre 100 e 250 cm');
+    if (!w.nasc || !(idadeEm(w.nasc, S.hoje) >= 10)) return avisar('Coloque a data de nascimento');
+    mudar((st) => {
+      st.nutricao.corpo = { ...st.nutricao.corpo, sexo: w.sexo, pesoKg: Math.round(peso * 10) / 10, alturaCm: Math.round(altura) };
+      st.perfil.nascimento = w.nasc;
+    });
+    modal.fechar();
+    avisar('Corpo salvo: o saldo do dia já aparece');
+  };
+  const modal = abrirModal('Seu corpo', area, { pe: [h('button', { class: 'btn-secundario', onClick: () => modal.fechar() }, 'Cancelar'), h('button', { class: 'btn-primario', onClick: salvar }, 'Salvar')] });
+}
