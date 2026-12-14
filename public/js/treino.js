@@ -130,3 +130,26 @@ export function rotinasDosTreinos(treinos) {
   }
   return [...porTitulo.values()].sort((a, b) => b.vezes - a.vezes || a.titulo.localeCompare(b.titulo, 'pt-BR'));
 }
+
+// ---------- API do Hevy (developers.hevy.com: Routine, Workout) ----------
+
+const serieDaApi = (s) => {
+  const faixa = s?.rep_range && (s.rep_range.start || s.rep_range.end) ? ((s.rep_range.start ?? s.rep_range.end) + (s.rep_range.end ?? s.rep_range.start)) / 2 : null;
+  return serieLimpa({ tipo: s?.type, kg: s?.weight_kg, reps: s?.reps ?? faixa, seg: s?.duration_seconds, m: s?.distance_meters });
+};
+const exerciciosDaApi = (lista) => (Array.isArray(lista) ? lista : []).slice(0, 40).map((x) => ({ titulo: String(x?.title ?? 'Exercício').slice(0, 80), series: (x?.sets ?? []).slice(0, 40).map(serieDaApi) }));
+
+/** Uma rotina da API do Hevy → rotina do app. */
+export const rotinaDaApi = (r) => ({ id: `hevy:${r?.id}`, titulo: String(r?.title ?? 'Rotina').slice(0, 80), exercicios: exerciciosDaApi(r?.exercises), vezes: 0, ultima: null, fonte: 'api' });
+
+/** O dia (AAAA-MM-DD) de um instante, num fuso. */
+export const diaNoFuso = (instante, fuso = 'America/Sao_Paulo') => new Intl.DateTimeFormat('en-CA', { timeZone: fuso, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(instante));
+
+/** Um treino feito da API do Hevy → treino do app (o dia sai no fuso de quem treinou). */
+export function treinoDaApi(w, fuso) {
+  const ini = Date.parse(w?.start_time ?? '');
+  const fim = Date.parse(w?.end_time ?? '');
+  if (!Number.isFinite(ini)) return null;
+  const min = Number.isFinite(fim) ? Math.round((fim - ini) / 60000) : null;
+  return { id: `hevy:${w?.id}`, titulo: String(w?.title ?? 'Treino').slice(0, 80), dia: diaNoFuso(ini, fuso), minuto: null, duracaoMin: min > 0 && min < 1440 ? min : null, exercicios: exerciciosDaApi(w?.exercises) };
+}
