@@ -19,3 +19,37 @@ const REFEICOES = [
   { id: 'ceia', nome: 'Ceia' },
 ];
 const refeicaoAgora = () => { const hr = new Date().getHours(); return hr < 10 ? 'cafe' : hr < 15 ? 'almoco' : hr < 18 ? 'lanche' : hr < 22 ? 'jantar' : 'ceia'; };
+
+// ---------------------------------------------------------------------
+// mudanças (sempre no dia aberto)
+// ---------------------------------------------------------------------
+const diaNut = (e) => (e.nutricao.dias[S.dia] ??= { itens: [] });
+
+/** Soma (ou tira) kcal no hábito da dieta, pra ele acompanhar o que foi lançado aqui. */
+function somarNoHabito(e, delta) {
+  const par = habitosDaDieta(e).kcal;
+  if (!par || !delta) return;
+  const d = (e.dias[S.dia] ??= {});
+  const atual = Number(d[par.h.id]?.[par.m.id]) || 0;
+  const novo = Math.max(0, Math.round(atual + delta));
+  if (novo) d[par.h.id] = { ...(d[par.h.id] ?? {}), [par.m.id]: novo };
+  else delete d[par.h.id];
+  if (!Object.keys(d).length) delete e.dias[S.dia];
+}
+
+function lancar(item) {
+  mudar((e) => {
+    diaNut(e).itens.push({ id: 'c' + uid(), em: Date.now(), ...item });
+    somarNoHabito(e, item.kcal);
+  });
+}
+
+function apagarItem(id) {
+  mudar((e) => {
+    const nd = diaNut(e);
+    const item = nd.itens.find((i) => i.id === id);
+    if (!item) return;
+    nd.itens = nd.itens.filter((i) => i.id !== id);
+    somarNoHabito(e, -item.kcal);
+  });
+}
