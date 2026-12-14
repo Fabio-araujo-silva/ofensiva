@@ -8,7 +8,7 @@
     "start": "node server.js",
     "demo": "node scripts/demo.mjs",
     "test": "node --test testes/*.test.mjs",
-    "test:nuvem": "node --test nuvem/nuvem.test.mjs nuvem/shape.test.mjs",
+    "test:nuvem": "node --test nuvem/nuvem.test.mjs nuvem/shape.test.mjs nuvem/disputa.test.mjs",
     "build:vercel": "node scripts/build-vercel.mjs",
     "importar:nuvem": "node scripts/importar-nuvem.mjs",
     "hsk:diario": "node scripts/hsk-diario.mjs",
