@@ -11,7 +11,7 @@ import { usuarioDoPedido } from './verificar-login.mjs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { hashChave, gerarChavePc } from './chaves.js';
 import { aplicarShape, lerPedido, segredoConfere } from './shape.js';
-import { atualizarResumo } from './disputa.js';
+import { atualizarResumo, rotaDisputa, ErroDisputa } from './disputa.js';
 
 export const ADMINS = new Set(
   (process.env.OFENSIVA_ADMINS || 'araujo.fabio@usp.br').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
@@ -351,6 +351,17 @@ export async function tratar(req, res) {
       const { acabouDeEntrar } = await lerCorpo(req, 4096).catch(() => ({}));
       await transacao(async (c) => registrarAcesso(c, await pessoaDoToken(c, t), req, acabouDeEntrar ? (t.amr === 'sessao' ? 'sessão da vitrine' : 'Google') : 'já estava logado'));
       return json(res, 200, { ok: true });
+    }
+
+    if (rota === '/api/disputa' || rota.startsWith('/api/disputa/')) {
+      const corpo = ['POST', 'PATCH', 'PUT'].includes(req.method) ? await lerCorpo(req, 16 * 1024).catch(() => ({})) : null;
+      try {
+        const r = await transacao(async (c) => rotaDisputa(c, req.method, rota, new URL(req.url, 'http://x'), (await pessoaDoToken(c, t)).id, corpo));
+        return json(res, r.status, r.corpo);
+      } catch (e) {
+        if (e instanceof ErroDisputa) return json(res, e.status, { erro: e.message });
+        throw e;
+      }
     }
 
     if (rota === '/api/admin' && req.method === 'GET') {
