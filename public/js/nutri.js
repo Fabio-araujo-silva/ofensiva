@@ -80,3 +80,21 @@ export function habitosDaDieta(e) {
   const treino = vivos(e).find((h) => h.tipo === 'simnao' && /academ|trein|muscul|gym|malha/.test(sem(h.nome))) ?? null;
   return { kcal, agua, passos, andares, creatina, treino };
 }
+
+const r1 = (n) => Math.round(n * 10) / 10;
+
+/**
+ * O que entrou no dia: { kcal, p, c, g, itens, origem }.
+ * Soma o que veio do Shape com o que foi lançado aqui. As kcal digitadas direto
+ * no hábito da dieta também valem: fica o maior dos dois (nunca conta duas vezes).
+ */
+export function consumoDoDia(e, dia) {
+  const d = e.nutricao?.dias?.[dia];
+  const itens = Array.isArray(d?.itens) ? d.itens : [];
+  const t = { kcal: 0, p: 0, c: 0, g: 0 };
+  for (const fonte of [...itens, d?.shape].filter(Boolean)) for (const k of Object.keys(t)) t[k] += Math.max(0, Number(fonte[k]) || 0);
+  const hk = habitosDaDieta(e).kcal;
+  const noHabito = hk ? Math.max(0, Number(e.dias?.[dia]?.[hk.h.id]?.[hk.m.id]) || 0) : 0;
+  const origem = d?.shape ? 'shape' : itens.length ? 'manual' : noHabito ? 'habito' : null;
+  return { kcal: Math.round(Math.max(t.kcal, noHabito)), p: r1(t.p), c: r1(t.c), g: r1(t.g), itens, origem, semMacros: noHabito > t.kcal };
+}
