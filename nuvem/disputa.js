@@ -233,3 +233,37 @@ export async function soltarBichinho(c, usuarioId, id) {
   // o "atualizado_em" de quem ficou muda pra versão do grupo perceber que um saiu
   await c.query('UPDATE bichinhos SET atualizado_em = now() WHERE usuario_id = $1', [usuarioId]);
 }
+
+// ---------- interações ao vivo ----------
+
+/** O que dá pra fazer com os bichinhos dos outros (e com o seu). */
+export const INTERACOES = {
+  carinho: '💕 fez carinho em',
+  cutucar: '👉 cutucou',
+  torcer: '📣 torceu por',
+  provocar: '😜 provocou',
+  festa: '🎉 fez festa com',
+};
+
+/** Uma interação: aparece ao vivo pra todo mundo do grupo. No máximo uma a cada 2 s por pessoa. */
+export async function interagir(c, grupoId, usuarioId, corpo) {
+  const g = await grupoDaPessoa(c, grupoId, usuarioId);
+  const tipo = String(corpo?.tipo ?? '');
+  if (!(tipo in INTERACOES)) throw new ErroDisputa(400, 'Interação desconhecida.');
+  const alvo = Number(corpo?.alvo) || null;
+  if (alvo) {
+    const ok = (await c.query('SELECT 1 FROM grupo_membros WHERE grupo_id = $1 AND usuario_id = $2', [g.id, alvo])).rows[0];
+    if (!ok) throw new ErroDisputa(404, 'Essa pessoa não está no grupo.');
+  }
+  const recente = (await c.query(
+    `SELECT 1 FROM grupo_eventos WHERE grupo_id = $1 AND usuario_id = $2 AND tipo = ANY($3) AND em > now() - interval '2 seconds'`,
+    [g.id, usuarioId, Object.keys(INTERACOES)],
+  )).rows[0];
+  if (recente) throw new ErroDisputa(429, 'Calma! Uma de cada vez.');
+  const bicho = Number(corpo?.bicho) || null;
+  const r = (await c.query(
+    'INSERT INTO grupo_eventos (grupo_id, usuario_id, tipo, dados) VALUES ($1, $2, $3, $4) RETURNING id',
+    [g.id, usuarioId, tipo, { alvo, bicho }],
+  )).rows[0];
+  return { id: r.id };
+}
