@@ -294,13 +294,16 @@ function imagemCheckin(rotina, td, quando) {
   const fonte = (peso, tam) => `${peso} ${tam}px Nunito, system-ui, sans-serif`;
   c.fillStyle = '#ff8a65'; c.font = fonte(900, 40); c.fillText('🏋️  CHECK-IN', 80, 130);
   c.fillStyle = '#f2f2f6'; c.font = fonte(900, 88);
-  // título quebrado em até 2 linhas
-  const palavras = rotina.titulo.split(/\s+/); let linha = ''; let y = 250; let n = 0;
-  for (const p of palavras) {
-    const t = linha ? `${linha} ${p}` : p;
-    if (c.measureText(t).width > W - 160 && linha) { c.fillText(linha, 80, y); y += 96; linha = p; if (++n === 1 && y > 360) break; } else linha = t;
+  // título quebrado em até 2 linhas (o resto vira reticências)
+  const linhas = [''];
+  for (const p of rotina.titulo.split(/\s+/)) {
+    const t = linhas.at(-1) ? `${linhas.at(-1)} ${p}` : p;
+    if (c.measureText(t).width > W - 160 && linhas.at(-1)) linhas.push(p);
+    else linhas[linhas.length - 1] = t;
   }
-  c.fillText(linha, 80, y);
+  if (linhas.length > 2) { linhas.length = 2; linhas[1] += '…'; }
+  let y = 250;
+  linhas.forEach((l, i) => { if (i) y += 96; c.fillText(l, 80, y); });
   c.fillStyle = '#aaaab9'; c.font = fonte(800, 38);
   c.fillText(`${quando} · ${td.minutos ?? 60} min · ${totalSeries(rotina.exercicios)} séries`, 80, y + 70);
   c.font = fonte(800, 36);
