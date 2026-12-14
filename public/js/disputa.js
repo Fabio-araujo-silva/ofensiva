@@ -370,3 +370,61 @@ function falar(b, texto, ms = 2600) {
   b.el.append(f);
   setTimeout(() => f.remove(), ms);
 }
+
+/** Põe na arena quem chegou, tira quem saiu e atualiza o humor/tamanho de todos (sem perder a posição). */
+function sincronizarArena(p) {
+  arena.el ??= h('div', { class: 'ar-chao', role: 'list', 'aria-label': 'Arena dos bichinhos' });
+  const vivos = new Set();
+  for (const m of p.membros) {
+    const humor = humorDe(m.resumo, p.hora);
+    const est = estagioDe(m.resumo);
+    for (const bicho of m.bichinhos) {
+      vivos.add(bicho.id);
+      let b = arena.bichos.get(bicho.id);
+      const assinatura = `${bicho.especie}|${bicho.cor}|${bicho.acessorio}|${humor}|${est.id}|${bicho.nome}`;
+      if (!b) {
+        const el = h('button', { class: 'ar-bicho', role: 'listitem', onClick: (ev) => { ev.stopPropagation(); abrirMenuBicho(p, arena.bichos.get(bicho.id)); } });
+        b = { id: bicho.id, dono: m.id, el, x: 50, y: 50, xAntes: 50 };
+        arena.bichos.set(bicho.id, b);
+        arena.el.append(el);
+        const pt = pontoQualquer();
+        moverPara(b, pt.x, pt.y);
+      }
+      Object.assign(b, { dono: m.id, nome: bicho.nome, humor, donoNome: m.id === p.eu ? 'você' : m.nome, especie: bicho.especie });
+      if (b.assinatura !== assinatura) {
+        b.assinatura = assinatura;
+        b.el.className = `ar-bicho h-${humor} est-${est.id} ${m.id === p.eu ? 'meu' : ''}`;
+        b.el.style.setProperty('--esc', est.escala);
+        b.el.style.setProperty('--c', corDe(p, m.id));
+        b.el.setAttribute('aria-label', `${bicho.nome}, ${ESPECIES.find((x) => x.id === bicho.especie)?.nome ?? ''} de ${b.donoNome}, ${HUMORES[humor].nome}`);
+        b.el.replaceChildren(
+          h('span', { class: 'ar-corpo', html: svgBichinho(bicho, humor, { titulo: bicho.nome }) }),
+          h('span', { class: 'ar-nome' }, bicho.nome, h('small', null, m.id === p.eu ? 'seu' : m.nome)));
+      }
+    }
+  }
+  for (const [id, b] of arena.bichos) if (!vivos.has(id)) { b.el.remove(); arena.bichos.delete(id); }
+  if (!arena.timer) arena.timer = setInterval(passearTodos, 3400);
+  return arena.el;
+}
+
+/** A cada passo: cada bichinho anda um pouco; às vezes dois se encontram e brincam. */
+function passearTodos() {
+  if (document.visibilityState !== 'visible' || !arena.el?.isConnected) return;
+  const lista = [...arena.bichos.values()];
+  for (const b of lista) {
+    if (b.ocupadoAte > Date.now()) continue;
+    if (b.humor === 'sonolento' && Math.random() < 0.7) continue; // dormindo quase não anda
+    const passo = b.humor === 'radiante' ? 26 : b.humor === 'triste' || b.humor === 'cansado' ? 9 : 18;
+    moverPara(b, b.x + (Math.random() - 0.5) * passo * 2, b.y + (Math.random() - 0.5) * passo);
+  }
+  if (lista.length >= 2 && Math.random() < 0.35) {
+    const a = lista[Math.floor(Math.random() * lista.length)];
+    const outros = lista.filter((x) => x !== a);
+    const b = outros[Math.floor(Math.random() * outros.length)];
+    if (a.ocupadoAte > Date.now() || b.ocupadoAte > Date.now()) return;
+    a.ocupadoAte = b.ocupadoAte = Date.now() + 3000;
+    moverPara(a, b.x + (a.x < b.x ? -9 : 9), b.y);
+    setTimeout(() => estourar(b, BRINCADEIRAS[Math.floor(Math.random() * BRINCADEIRAS.length)]), 900);
+  }
+}
