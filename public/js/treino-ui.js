@@ -117,3 +117,53 @@ function planejar(dow, valor) {
     else delete e.treino.plano[dow];
   });
 }
+
+// ---------------------------------------------------------------------
+// cartões
+// ---------------------------------------------------------------------
+
+/** O treino do dia: rotina escolhida (ou do plano), os exercícios pra marcar e o concluir. */
+function cartaoDoDia(e) {
+  const { rotina, td, doPlano, descanso } = treinoDoDia(e, S.dia);
+  const rotinas = e.treino.rotinas;
+  const passado = S.dia !== S.hoje;
+  const seletor = h('select', {
+    class: 'tr-sel', 'aria-label': 'Treino do dia',
+    onChange: (ev) => escolherRotina(ev.target.value || null),
+  },
+    h('option', { value: '', selected: !td?.rotinaId }, doPlano ? `Do plano: ${rotina.titulo}` : descanso ? 'Descanso (do plano)' : 'Escolha o treino…'),
+    rotinas.map((r) => h('option', { value: r.id, selected: td?.rotinaId === r.id }, r.titulo)));
+
+  if (!rotinas.length) {
+    return h('div', { class: 'card tr-dia vazio' },
+      h('h3', null, passado ? `Treino de ${dataMedia(S.dia)}` : 'Treino de hoje'),
+      h('p', null, 'Importe suas rotinas do Hevy pra escolher o treino do dia e ir marcando os exercícios.'),
+      h('button', { class: 'btn-primario', onClick: abrirImportar }, 'Importar do Hevy'));
+  }
+  const feitos = td?.feitos ?? {};
+  const qtd = rotina ? rotina.exercicios.filter((_, i) => feitos[i]).length : 0;
+  const total = rotina?.exercicios.length ?? 0;
+  const concluido = !!td?.concluido;
+  let minutos = td?.minutos ?? 60;
+  return h('div', { class: `card tr-dia ${concluido ? 'concluido' : ''}` },
+    h('div', { class: 'tr-dia-cab' },
+      h('div', null,
+        h('div', { class: 'rotulo' }, passado ? dataMedia(S.dia) : 'Treino de hoje'),
+        h('h3', { class: 'tr-dia-tit' }, rotina ? rotina.titulo : descanso ? '😴 Descanso' : 'Nenhum treino escolhido')),
+      seletor),
+    rotina ? h('div', { class: 'tr-prog' },
+      h('div', { class: 'tr-prog-barra' }, h('i', { style: { width: `${total ? (qtd / total) * 100 : 0}%` } })),
+      h('span', null, `${qtd}/${total} exercícios · ${totalSeries(rotina.exercicios)} séries`)) : null,
+    rotina ? h('ol', { class: 'tr-exs' }, rotina.exercicios.map((ex, i) => h('li', null,
+      h('button', { class: `tr-ex ${feitos[i] ? 'on' : ''}`, 'aria-pressed': String(!!feitos[i]), onClick: () => alternarExercicio(rotina, i) },
+        h('span', { class: 'tr-ex-check', html: feitos[i] ? ICONES.check : '' }),
+        h('span', { class: 'tr-ex-txt' }, h('b', null, ex.titulo), h('small', null, resumoSeries(ex))))))) : null,
+    rotina ? (concluido
+      ? h('div', { class: 'tr-feito' },
+          h('span', null, `✅ Treino concluído · ${td.minutos ?? 60} min`),
+          h('button', { class: 'btn-texto', onClick: desfazerConcluido }, 'desfazer'),
+          h('button', { class: 'btn-secundario', onClick: () => compartilharGymRats(e, rotina, td) }, 'Check-in pro GymRats'))
+      : h('div', { class: 'tr-concluir' },
+          h('label', { class: 'tr-min' }, h('input', { type: 'number', min: '5', max: '300', step: '5', value: String(minutos), 'aria-label': 'minutos de treino', 'data-campo': 'tr-min', onInput: (ev) => (minutos = Number(ev.target.value)) }), ' min'),
+          h('button', { class: 'btn-primario', onClick: () => { concluir(rotina, minutos); avisar(`💪 ${rotina.titulo} concluído!`); } }, 'Concluir treino'))) : null);
+}
