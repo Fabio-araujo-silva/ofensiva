@@ -253,3 +253,29 @@ function cartaoComidas(e, consumo) {
       ? h('p', { class: 'ajuda' }, `Do Shape: ${kcal(e.nutricao.dias[S.dia].shape.kcal)} lançadas lá. O que você lançar aqui soma por cima.`)
       : !itens.length ? h('p', { class: 'ajuda' }, 'Nada lançado ainda. As kcal daqui vão pro hábito da dieta (e pra Disputa).') : null);
 }
+
+/** A semana do saldo: barras pra cima (superávit) e pra baixo (déficit), e o acumulado em kg. */
+function cartaoSemana(e) {
+  const seg = inicioSemana(S.dia);
+  const dias = Array.from({ length: 7 }, (_, i) => somaDias(seg, i));
+  const ac = saldoAcumulado(e, dias.filter((d) => d <= S.hoje));
+  const porDia = new Map(ac.lista.map((x) => [x.dia, x]));
+  const max = Math.max(300, ...ac.lista.map((x) => Math.abs(x.saldo ?? 0)));
+  return h('div', { class: 'card dt-semana' },
+    h('div', { class: 'dt-cab' },
+      h('h3', null, 'Semana'),
+      ac.diasComConta ? h('span', { class: `dt-pilula ${ac.soma < 0 ? 'deficit' : 'superavit'}` }, `${sinal(ac.soma)} kcal · ${ac.kg > 0 ? '+' : ''}${fmt(ac.kg, 2)} kg`) : null),
+    h('div', { class: 'dt-grafico', role: 'img', 'aria-label': 'Saldo calórico de cada dia da semana' },
+      dias.map((d, i) => {
+        const x = porDia.get(d);
+        const s = x?.consumo.kcal > 0 ? x.saldo : null;
+        const alt = s == null ? 0 : Math.abs(s) / max;
+        return h('div', { class: `dt-col ${d === S.dia ? 'sel' : ''} ${d > S.hoje ? 'futuro' : ''}`, title: s == null ? dataMedia(d) : `${dataMedia(d)}: ${sinal(s)} kcal` },
+          h('div', { class: 'dt-col-cima' }, s > 0 ? h('i', { class: 'superavit', style: { height: `${alt * 100}%` } }) : null),
+          h('div', { class: 'dt-col-baixo' }, s < 0 ? h('i', { class: 'deficit', style: { height: `${alt * 100}%` } }) : null),
+          h('span', null, LETRAS_SEMANA[i]));
+      })),
+    h('p', { class: 'ajuda' }, ac.diasComConta
+      ? `${ac.diasComConta} ${ac.diasComConta === 1 ? 'dia' : 'dias'} com conta. ${ac.soma < 0 ? 'Déficit' : 'Superávit'} acumulado ≈ ${fmt(Math.abs(ac.kg), 2)} kg de gordura (7.700 kcal = 1 kg).`
+      : 'O saldo aparece quando há comida lançada e o corpo preenchido.'));
+}
