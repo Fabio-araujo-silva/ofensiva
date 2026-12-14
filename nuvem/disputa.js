@@ -58,3 +58,34 @@ export function conquistasNovas(antes, novo) {
   if (tres(novo) && !(mesmoDia && tres(antes))) eventos.push({ tipo: 'perfeito', dados: {} });
   return eventos;
 }
+
+/** Um evento em todos os grupos da pessoa. */
+async function anunciar(c, usuarioId, tipo, dados) {
+  await c.query(
+    `INSERT INTO grupo_eventos (grupo_id, usuario_id, tipo, dados)
+     SELECT grupo_id, $1, $2, $3 FROM grupo_membros WHERE usuario_id = $1`,
+    [usuarioId, tipo, dados],
+  );
+}
+
+/**
+ * Recalcula e grava o resumo público da pessoa a partir do estado dela.
+ * Nunca derruba quem chamou: se a conta falhar, loga e segue (o estado já foi salvo).
+ */
+export async function atualizarResumo(c, usuarioId, estado, hoje = hojeNoFuso()) {
+  let novo;
+  try {
+    novo = resumoPublico(estado, hoje);
+  } catch (e) {
+    console.error('[ofensiva/disputa] resumo', e?.message);
+    return null;
+  }
+  const antes = (await c.query('SELECT resumo FROM resumos WHERE usuario_id = $1', [usuarioId])).rows[0]?.resumo ?? null;
+  await c.query(
+    `INSERT INTO resumos (usuario_id, hoje, resumo, atualizado_em) VALUES ($1, $2, $3, now())
+     ON CONFLICT (usuario_id) DO UPDATE SET hoje = EXCLUDED.hoje, resumo = EXCLUDED.resumo, atualizado_em = now()`,
+    [usuarioId, hoje, novo],
+  );
+  for (const ev of conquistasNovas(antes, novo)) await anunciar(c, usuarioId, ev.tipo, ev.dados);
+  return novo;
+}
