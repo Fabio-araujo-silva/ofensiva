@@ -46,3 +46,22 @@ function duelo(painel) {
       h('div', { class: 'duelo-tubo' }, h('i')),
       h('span', { class: 'duelo-em' }, m.emoji))));
 }
+
+/** A semana: cada dia com 3 barrinhas (uma por macro); clicar abre o dia. */
+function semanaTrio(e, dia, hoje, painel, irPara) {
+  const seg = inicioSemana(dia);
+  return h('div', { class: 'semana-trio' }, LETRAS_SEMANA.map((letra, i) => {
+    const d = somaDias(seg, i);
+    const futuro = d > hoje;
+    const vals = MACROS.map((m, k) => ({ m, p: futuro || !painel[m.id].tem ? null : painel[m.id].semana[i] ?? 0, k }));
+    const todos = vals.every((v) => v.p == null || v.p >= 0.999) && vals.some((v) => v.p != null);
+    const titulo = futuro ? dataLonga(d) : `${dataLonga(d)} · ${vals.filter((v) => v.p != null).map((v) => `${v.m.nome} ${pct(v.p)}`).join(' · ')}`;
+    return h(futuro ? 'div' : 'button', {
+      class: `st-dia ${d === hoje ? 'hoje' : ''} ${d === dia && d !== hoje ? 'sel' : ''} ${futuro ? 'futuro' : ''} ${todos ? 'cheio' : ''}`,
+      title: titulo,
+      onClick: futuro ? null : () => irPara(d),
+    },
+      h('span', { class: 'st-letra' }, letra),
+      h('div', { class: 'st-barras' }, vals.map((v) => h('i', { style: { '--c': v.m.cor, '--p': (v.p ?? 0).toFixed(3) }, class: v.p == null ? 'vazio' : '' }))));
+  }));
+}
