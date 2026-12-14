@@ -61,3 +61,94 @@
 .dt-divisao { display: flex; height: 22px; border-radius: 999px; overflow: hidden; gap: 2px; }
 .dt-divisao > i { display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--c) 75%, transparent); min-width: 28px; font-style: normal; }
 .dt-divisao span { font-size: 11px; font-weight: 900; color: #111; }
+
+/* água: um copo que enche */
+.dt-agua-corpo { display: flex; gap: 18px; align-items: center; }
+.dt-copo { --f: 0; position: relative; flex: none; width: 64px; height: 92px; border-radius: 6px 6px 20px 20px; border: 2px solid rgba(255, 255, 255, .22); border-top-width: 0; overflow: hidden; background: rgba(255, 255, 255, .03); clip-path: polygon(0 0, 100% 0, 90% 100%, 10% 100%); }
+.dt-copo-agua { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--f) * 100%); background: linear-gradient(180deg, #7cc4ff, #3e8ee8); transition: height 1s var(--ease); }
+.dt-copo-agua i { position: absolute; top: -6px; left: -50%; width: 200%; height: 12px; border-radius: 45%; background: #7cc4ff; animation: onda 3.2s linear infinite; }
+.dt-copo-agua i + i { opacity: .5; animation-duration: 4.4s; animation-direction: reverse; }
+@keyframes onda { to { translate: 25% 0; } }
+.dt-agua.cheia .dt-copo { border-color: #7cc4ff; box-shadow: 0 0 22px -6px #7cc4ff; }
+.dt-agua-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dt-agua-num b { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.dt-agua-num span { color: var(--suave); font-weight: 800; }
+.dt-agua-info .ajuda { margin: 0; }
+.dt-agua-botoes { display: flex; gap: 6px; flex-wrap: wrap; }
+.dt-agua-botoes .btn-secundario { padding: 8px 12px; font-size: 13px; }
+
+/* creatina */
+.dt-cr-botao { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--painel2); font-weight: 900; text-align: left; transition: background .25s, scale .3s var(--mola); }
+.dt-cr-botao:active { scale: .97; }
+.dt-cr-check { width: 28px; height: 28px; flex: none; border-radius: 9px; border: 2px solid var(--borda-forte); display: grid; place-items: center; font-size: 16px; color: #111; transition: background .25s, border-color .25s; }
+.dt-cr-botao.on { background: rgba(143, 220, 143, .12); }
+.dt-cr-botao.on .dt-cr-check { background: var(--ok); border-color: var(--ok); }
+.dt-creatina .ajuda { margin: 0; }
+
+/* comidas */
+.dt-form { display: grid; grid-template-columns: 130px minmax(0, 1fr) repeat(4, 64px) 44px; gap: 6px; }
+.dt-form select, .dt-form input { min-width: 0; padding: 10px 10px; border-radius: 12px; border: 1px solid var(--borda); background: var(--campo); color: var(--texto); font: inherit; font-weight: 700; }
+.dt-form select { background: var(--solido); }
+.dt-f-num { text-align: center; }
+.dt-f-ok { padding: 0; display: grid; place-items: center; border-radius: 12px; }
+.dt-f-ok svg { width: 20px; height: 20px; }
+.dt-refeicoes { display: flex; flex-direction: column; gap: 12px; }
+.dt-ref-cab { display: flex; justify-content: space-between; font-size: 13px; font-weight: 900; color: var(--suave); padding: 0 4px 4px; border-bottom: 1px solid var(--borda); }
+.dt-ref ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.dt-ref li { display: grid; grid-template-columns: minmax(0, 1fr) auto 54px 32px; gap: 8px; align-items: center; padding: 6px 4px; border-radius: 10px; font-weight: 700; }
+.dt-ref li:hover { background: rgba(255, 255, 255, .04); }
+.dt-item-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-item-mac { font-size: 12px; color: var(--apagado); font-weight: 800; white-space: nowrap; }
+.dt-ref li b { text-align: right; font-variant-numeric: tabular-nums; }
+.dt-item-x { width: 32px; height: 32px; padding: 6px; opacity: .5; }
+.dt-item-x:hover { opacity: 1; color: var(--perigo); }
+.dt-item-x svg { width: 16px; height: 16px; }
+
+/* semana */
+.dt-grafico { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; height: 130px; }
+.dt-col { display: grid; grid-template-rows: 1fr 1fr auto; justify-items: center; border-radius: 10px; padding: 4px 0; }
+.dt-col.sel { background: rgba(255, 255, 255, .05); }
+.dt-col.futuro { opacity: .35; }
+.dt-col-cima, .dt-col-baixo { width: 100%; display: flex; justify-content: center; }
+.dt-col-cima { align-items: flex-end; border-bottom: 1px solid var(--borda-forte); }
+.dt-col-baixo { align-items: flex-start; }
+.dt-col i { width: min(18px, 70%); border-radius: 6px; }
+.dt-col i.superavit { background: linear-gradient(0deg, #ff9a3c, #ffc857); border-radius: 6px 6px 2px 2px; }
+.dt-col i.deficit { background: linear-gradient(180deg, #8fdc8f, #5bbf8a); border-radius: 2px 2px 6px 6px; }
+.dt-col > span { font-size: 11.5px; font-weight: 900; color: var(--suave); margin-top: 4px; }
+.dt-semana .ajuda { margin: 0; }
+
+/* modais */
+.dt-modal { display: flex; flex-direction: column; gap: 16px; }
+.dt-metas-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+/* ---------- responsivo ---------- */
+@media (max-width: 900px) {
+  .dt-grade { grid-template-columns: minmax(0, 1fr); }
+  /* no celular, água e creatina sobem logo depois do saldo */
+  .dt-col-a, .dt-col-b { display: contents; }
+  .dt-saldo { order: 1; } .dt-agua { order: 2; } .dt-creatina { order: 3; } .dt-macros { order: 4; }
+  .dt-comidas { order: 5; } .dt-gasto { order: 6; } .dt-semana { order: 7; }
+}
+@media (max-width: 640px) {
+  .dt-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dt-form select { grid-column: 1 / -1; }
+  .dt-f-nome { grid-column: 1 / -1; }
+  .dt-form input[name="kcal"] { grid-column: span 2; }
+  .dt-form input[name="p"], .dt-form input[name="c"] { grid-column: span 1; }
+  .dt-form input[name="g"] { grid-column: span 2; }
+  .dt-f-ok { grid-column: span 2; min-height: 42px; }
+  .dt-barra { grid-template-columns: 54px minmax(0, 1fr) 80px; font-size: 12.5px; }
+  .dt-resta { align-items: flex-start; text-align: left; flex-direction: row; flex-wrap: wrap; gap: 0 8px; align-items: baseline; width: 100%; }
+  .dt-ref li { grid-template-columns: minmax(0, 1fr) 48px 32px; }
+  .dt-item-mac { grid-column: 1; grid-row: 2; margin-top: -4px; }
+  .dt-ref li b { grid-row: 1; grid-column: 2; }
+  .dt-item-x { grid-row: 1 / span 2; grid-column: 3; }
+  .dt-parcelas { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 380px) {
+  .dt-agua-corpo { gap: 12px; }
+  .dt-copo { width: 52px; height: 78px; }
+  .dt-metas-grade { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .dt-copo-agua i { animation: none; } }
