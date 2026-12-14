@@ -309,19 +309,19 @@ function cartaoVersus(p) {
   return h('div', { class: 'card ds-versus' },
     h('div', { class: 'dt-cab' }, h('h3', null, 'Você × amigo'),
       outros.length > 1 ? h('div', { class: 'ds-escolher' }, outros.map((m) => h('button', { class: m.id === amigo.id ? 'on' : '', onClick: () => { V.amigo = m.id; renderDisputa(); } }, m.nome))) : null),
-    h('div', { class: 'vs-topo' }, lado(eu, 'a'), h('span', { class: 'vs-x' }, 'VS'), lado(amigo, 'b')),
+    h('div', { class: 'vs-topo' }, lado(eu, 'va'), h('span', { class: 'vs-x' }, 'VS'), lado(amigo, 'vb')),
     h('div', { class: 'vs-macros' }, MACROS.map((m) => {
       const a = macroOf(eu.resumo, m.id), b = macroOf(amigo.resumo, m.id);
       const sa = semana(eu.resumo, m.id), sb = semana(amigo.resumo, m.id);
       const quem = (x, y) => (x > y + 0.005 ? 'ganha' : x < y - 0.005 ? 'perde' : '');
       return h('div', { class: 'vs-linha', style: { '--c': m.cor } },
-        h('div', { class: `vs-val a ${quem(a.hoje, b.hoje)}` },
+        h('div', { class: `vs-val va ${quem(a.hoje, b.hoje)}` },
           h('span', { class: 'vs-fogo' }, `🔥${a.ofensiva}`),
           h('b', null, a.tem ? pct(a.hoje) : '–'),
-          h('div', { class: 'vs-barra a' }, h('i', { style: { width: `${Math.min(100, a.hoje * 100)}%` } }))),
+          h('div', { class: 'vs-barra va' }, h('i', { style: { width: `${Math.min(100, a.hoje * 100)}%` } }))),
         h('div', { class: 'vs-meio' }, h('span', null, m.emoji), h('small', null, m.nome), h('small', { class: 'vs-sem' }, `${pct(sa)} × ${pct(sb)}`)),
-        h('div', { class: `vs-val b ${quem(b.hoje, a.hoje)}` },
-          h('div', { class: 'vs-barra b' }, h('i', { style: { width: `${Math.min(100, b.hoje * 100)}%` } })),
+        h('div', { class: `vs-val vb ${quem(b.hoje, a.hoje)}` },
+          h('div', { class: 'vs-barra vb' }, h('i', { style: { width: `${Math.min(100, b.hoje * 100)}%` } })),
           h('b', null, b.tem ? pct(b.hoje) : '–'),
           h('span', { class: 'vs-fogo' }, `🔥${b.ofensiva}`)));
     })),

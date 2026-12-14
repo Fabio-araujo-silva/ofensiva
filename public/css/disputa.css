@@ -67,15 +67,15 @@
 .vs-macros { display: flex; flex-direction: column; gap: 8px; }
 .vs-linha { --c: #888; display: grid; grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr); gap: 8px; align-items: center; }
 .vs-val { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.vs-val.b { justify-content: flex-start; }
-.vs-val.a { justify-content: flex-end; }
+.vs-val.vb { justify-content: flex-start; }
+.vs-val.va { justify-content: flex-end; }
 .vs-val b { font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; min-width: 44px; }
-.vs-val.a b { text-align: right; }
+.vs-val.va b { text-align: right; }
 .vs-val.ganha b { color: var(--c); }
 .vs-val.perde b { color: var(--apagado); }
 .vs-fogo { font-size: 12px; font-weight: 900; color: var(--suave); white-space: nowrap; }
 .vs-barra { flex: 1; height: 10px; border-radius: 999px; background: var(--vazio); overflow: hidden; display: flex; min-width: 30px; }
-.vs-barra.a { justify-content: flex-end; }
+.vs-barra.va { justify-content: flex-end; }
 .vs-barra i { display: block; height: 100%; border-radius: inherit; background: var(--c); transition: width .8s var(--ease); }
 .vs-meio { display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
 .vs-meio span { font-size: 20px; }
