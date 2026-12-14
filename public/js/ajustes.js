@@ -343,7 +343,9 @@ export function abrirAjustes() {
         h('label', { class: 'alternar' }, h('input', { type: 'checkbox', checked: e.perfil.claudinho !== false, onChange: (ev) => mudar((st) => (st.perfil.claudinho = ev.target.checked)) }), 'Mostrar o Claudinho flutuando'),
         !NUVEM && h('div', { class: 'linha' }, chave, h('button', { class: 'btn-secundario', onClick: () => chave.value.trim() && salvarChave(chave.value.trim()) }, 'Salvar chave')),
         !NUVEM && S.claude.configurada && h('div', null, botaoConfirmar('remover chave salva no app', 'clique de novo para remover', () => salvarChave(''), 'btn-texto btn-perigo')),
-        NUVEM ? h('p', { class: 'ajuda' }, 'Na versão online o Claudinho usa frases prontas. Com a chave da Claude, ele lê o seu dia no app do PC (npm start).') : h('p', { class: 'ajuda' }, `A chave fica só neste computador (dados/segredos.json ou .env) e as chamadas saem do servidor local. Modelo: ${S.claude.modelo || 'claude-opus-5-5'}. Sem chave, o Claudinho usa frases prontas.`)),
+        NUVEM ? h('p', { class: 'ajuda' }, S.claude.configurada
+          ? `Na sua conta o Claudinho usa a Claude de verdade (${S.claude.modelo}): lê o seu dia, fala coisas específicas e escreve o horóscopo.`
+          : 'Na versão online o Claudinho usa frases prontas. Com a chave da Claude, ele lê o seu dia no app do PC (npm start).') : h('p', { class: 'ajuda' }, `A chave fica só neste computador (dados/segredos.json ou .env) e as chamadas saem do servidor local. Modelo: ${S.claude.modelo || 'claude-opus-5-5'}. Sem chave, o Claudinho usa frases prontas.`)),
 
       (() => {
         const c = copiaRecuperavel();

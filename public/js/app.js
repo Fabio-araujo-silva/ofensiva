@@ -214,7 +214,7 @@ async function pedirHoroscopo(hz, nasc) {
   const dia = S.hoje;
   horoscopoPedido = dia + nasc;
   try {
-    const r = await fetch('/api/horoscopo', {
+    const r = await apiFetch('/api/horoscopo', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ fatos: fatosHoroscopo(hz), contexto: contextoClaudinho() }),

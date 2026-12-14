@@ -13,11 +13,22 @@ import { hashChave, gerarChavePc } from './chaves.js';
 import { aplicarShape, lerPedido, segredoConfere } from './shape.js';
 import { atualizarResumo, rotaDisputa, ErroDisputa } from './disputa.js';
 import { buscarNoHevy, ErroHevy } from '../lib/hevy.js';
+import { criarClaude } from '../lib/claude.js';
 
 export const ADMINS = new Set(
   (process.env.OFENSIVA_ADMINS || 'araujo.fabio@usp.br').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
 );
 const HISTORICO_MANTIDO = 120;
+
+// O Claudinho com a Claude de verdade só nas contas liberadas (OFENSIVA_CLAUDINHO_IA, separadas por
+// vírgula; padrão: os admins), pra a chave (ANTHROPIC_API_KEY, na Vercel) não pagar a conversa de todo
+// visitante. Os outros seguem com as frases prontas.
+const COM_IA = process.env.OFENSIVA_CLAUDINHO_IA
+  ? new Set(process.env.OFENSIVA_CLAUDINHO_IA.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean))
+  : ADMINS;
+const MODELO = process.env.CLAUDE_MODELO || 'claude-opus-5-5';
+const claude = criarClaude({ obterChave: () => process.env.ANTHROPIC_API_KEY || '', modelo: MODELO });
+export const temIA = (conta) => !!process.env.ANTHROPIC_API_KEY && COM_IA.has(String(conta ?? '').toLowerCase());
 
 // ---------- http ----------
 
@@ -295,16 +306,19 @@ export async function tratar(req, res) {
       return json(res, 200, { ok: true });
     }
     if (rota === '/api/chave') return json(res, 403, { erro: 'Na versão online a chave da Claude fica no servidor.' });
-    if (rota === '/api/claudinho' || rota === '/api/horoscopo') {
-      // online o Claudinho usa as frases prontas (sem custo de API por visitante)
-      return json(res, 200, { erro: 'sem-chave' });
-    }
 
     if (rota === '/api/hsk/enviar' && req.method === 'POST') return await receberMapaDoPc(req, res);
     if (rota === '/api/integracao/shape' && req.method === 'POST') return await receberDoShape(req, res);
 
     const t = await autenticar(req, res);
     if (!t) return;
+
+    if ((rota === '/api/claudinho' || rota === '/api/horoscopo') && req.method === 'POST') {
+      // só nas contas liberadas; nas outras o app usa as frases prontas (sem custo de API por visitante)
+      if (!temIA(t.email)) return json(res, 200, { erro: 'sem-chave' });
+      const corpo = await lerCorpo(req, 256 * 1024);
+      return json(res, 200, rota === '/api/claudinho' ? await claude.falarComClaudinho(corpo) : await claude.escreverHoroscopo(corpo));
+    }
 
     if (rota === '/api/hsk' && req.method === 'GET') {
       const p = await banco();
@@ -341,7 +355,7 @@ export async function tratar(req, res) {
       return json(res, 200, {
         rev: e?.rev ?? 0,
         estado: e?.estado ?? null,
-        claude: { configurada: false, modelo: '' },
+        claude: { configurada: temIA(u.email), modelo: temIA(u.email) ? MODELO : '' },
         conta: { email: u.email, nome: u.nome, foto: u.foto, admin: ADMINS.has(u.email) },
       });
     }

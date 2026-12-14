@@ -151,7 +151,22 @@ test('mapa do HSK: o PC envia com a chave do PC (gzip) e só a dona da chave vê
   assert.equal((await enviar(chave, mapa)).status, 401);
 });
 
-test('online o Claudinho e a chave ficam desligados (sem custo por visitante)', async () => {
-  assert.deepEqual((await api('/api/claudinho', { metodo: 'POST', corpo: {} })).json, { erro: 'sem-chave' });
+test('online o Claudinho com IA é só das contas liberadas e com a chave no servidor (sem custo por visitante)', async () => {
+  assert.equal((await api('/api/claudinho', { metodo: 'POST', corpo: {} })).status, 401); // sem login
+  assert.deepEqual((await api('/api/claudinho', { metodo: 'POST', tk: ANA, corpo: {} })).json, { erro: 'sem-chave' });
+  // sem ANTHROPIC_API_KEY ninguém tem IA, nem o admin
+  assert.deepEqual((await api('/api/horoscopo', { metodo: 'POST', tk: FABIO, corpo: {} })).json, { erro: 'sem-chave' });
+  assert.equal((await api('/api/estado', { tk: FABIO })).json.claude.configurada, false);
+  // com a chave: o admin (padrão de OFENSIVA_CLAUDINHO_IA) tem, a Ana não
+  const { temIA, ADMINS } = await import('./api.js');
+  process.env.ANTHROPIC_API_KEY = 'teste-sem-valor';
+  try {
+    assert.equal(temIA([...ADMINS][0]), true);
+    assert.equal(temIA('ana@exemplo.com'), false);
+    assert.equal((await api('/api/estado', { tk: ANA })).json.claude.configurada, false);
+  } finally {
+    delete process.env.ANTHROPIC_API_KEY;
+  }
+  // a chave nunca entra pelo app online
   assert.equal((await api('/api/chave', { metodo: 'POST', corpo: { chave: 'x' } })).status, 403);
 });

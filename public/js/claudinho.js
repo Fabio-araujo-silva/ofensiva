@@ -1,5 +1,6 @@
 // Claudinho: um mini Claude que passeia pela tela e te dá incentivo (Claude API via servidor).
 import { h, ICONES, svg, clamp } from './util.js';
+import { apiFetch } from './nuvem.js'; // online leva o login (o Claudinho com IA é por conta)
 
 export const SVG_CLAUDINHO = `
 <svg viewBox="0 0 72 78" aria-hidden="true">
@@ -268,7 +269,7 @@ async function falar(evento, extra) {
   let motivo = null;
   if (opts.temChave()) {
     try {
-      const r = await fetch('/api/claudinho', {
+      const r = await apiFetch('/api/claudinho', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ contexto, evento: pedido, historico }),
