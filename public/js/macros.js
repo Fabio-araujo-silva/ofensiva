@@ -111,3 +111,16 @@ export function painelMacros(e, dia, hoje, limiar) {
   }
   return r;
 }
+
+/**
+ * Compara os macros entre si em %: quem puxa e quem segura o dia.
+ * → { ordem: [{ id, p }] do maior pro menor, lider, lanterna, diferenca } (só macros que a pessoa tem)
+ */
+export function compararMacros(painel, campo = 'hoje') {
+  const ordem = MACROS.filter((m) => painel[m.id]?.tem).map((m) => ({ id: m.id, p: painel[m.id][campo] })).sort((a, b) => b.p - a.p);
+  if (!ordem.length) return { ordem, lider: null, lanterna: null, diferenca: 0 };
+  return { ordem, lider: ordem[0], lanterna: ordem[ordem.length - 1], diferenca: ordem[0].p - ordem[ordem.length - 1].p };
+}
+
+/** A média dos 3 macros (o placar da Disputa). Macro sem hábito conta 0%: todo mundo joga os 3. */
+export const mediaTres = (valores) => IDS_MACROS.reduce((s, id) => s + (Number(valores?.[id]) || 0), 0) / IDS_MACROS.length;
