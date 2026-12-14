@@ -170,3 +170,37 @@ test('online o Claudinho com IA é só das contas liberadas e com a chave no ser
   // a chave nunca entra pelo app online
   assert.equal((await api('/api/chave', { metodo: 'POST', corpo: { chave: 'x' } })).status, 403);
 });
+
+test('fotos do corpo: cada conta envia, vê e apaga só as próprias', async () => {
+  const jpeg = (n) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(n, 7)]);
+  const bruto = (caminho, tk) => fetchDeVerdade(`${base}${caminho}`, { headers: { 'x-forwarded-host': 'ofensiva-fabio-araujo.vercel.app', authorization: `Bearer ${tk}` } });
+
+  assert.equal((await api('/api/fotos')).status, 401); // sem login
+  const nova = await api('/api/fotos', { metodo: 'POST', tk: FABIO, corpo: { dia: '2026-12-14', dados: jpeg(5000).toString('base64'), mini: `data:image/jpeg;base64,${jpeg(500).toString('base64')}` } });
+  assert.equal(nova.status, 200);
+  assert.match(nova.json.id, /^2026-12-14_[a-z0-9]{10}$/);
+  const { id } = nova.json;
+
+  // não é imagem, ou dia inválido
+  assert.equal((await api('/api/fotos', { metodo: 'POST', tk: FABIO, corpo: { dia: '2026-12-14', dados: Buffer.from('oi').toString('base64'), mini: jpeg(10).toString('base64') } })).status, 415);
+  assert.equal((await api('/api/fotos', { metodo: 'POST', tk: FABIO, corpo: { dia: 'ontem', dados: jpeg(10).toString('base64'), mini: jpeg(10).toString('base64') } })).status, 400);
+
+  const lista = (await api('/api/fotos', { tk: FABIO })).json.fotos;
+  assert.deepEqual(lista.map((f) => [f.id, f.dia, f.tam]), [[id, '2026-12-14', 5004]]);
+  assert.deepEqual((await api('/api/fotos', { tk: ANA })).json.fotos, []); // a Ana não vê
+
+  const grande = await bruto(`/api/fotos/${id}`, FABIO);
+  assert.equal(grande.status, 200);
+  assert.equal(grande.headers.get('content-type'), 'image/jpeg');
+  assert.match(grande.headers.get('cache-control'), /private/);
+  assert.equal(Buffer.from(await grande.arrayBuffer()).length, 5004);
+  assert.equal(Buffer.from(await (await bruto(`/api/fotos/${id}?mini=1`, FABIO)).arrayBuffer()).length, 504);
+  assert.equal((await bruto(`/api/fotos/${id}`, ANA)).status, 404);
+
+  // a Ana não apaga a foto dele; ele apaga
+  await api(`/api/fotos/${id}`, { metodo: 'DELETE', tk: ANA });
+  assert.equal((await api('/api/fotos', { tk: FABIO })).json.fotos.length, 1);
+  assert.equal((await api(`/api/fotos/${id}`, { metodo: 'DELETE', tk: FABIO })).status, 200);
+  assert.deepEqual((await api('/api/fotos', { tk: FABIO })).json.fotos, []);
+  assert.equal((await api('/api/fotos/nao-e-id', { tk: FABIO })).status, 404);
+});

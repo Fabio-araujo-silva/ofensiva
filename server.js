@@ -8,6 +8,7 @@ import { gzipSync } from 'node:zlib';
 import { medir, perda, total } from './lib/medir.js';
 import { configHsk, criarHsk } from './lib/hsk-servidor.js';
 import { buscarNoHevy, ErroHevy } from './lib/hevy.js';
+import { lerFotoNova, idDaRota, ErroFoto, LIMITE_PEDIDO, MAX_FOTOS_POR_CONTA, RX_ID } from './lib/fotos.js';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 try {
@@ -22,6 +23,7 @@ const DADOS = path.resolve(RAIZ, process.env.OFENSIVA_DADOS || 'dados');
 const ARQ_ESTADO = path.join(DADOS, 'estado.json');
 const ARQ_SEGREDOS = path.join(DADOS, 'segredos.json');
 const PASTA_BACKUP = path.join(DADOS, 'backups');
+const PASTA_FOTOS = path.join(DADOS, 'fotos'); // fotos do corpo: <id>.webp|jpg e <id>.mini.webp|jpg
 const MODELO = process.env.CLAUDE_MODELO || 'claude-opus-5-5';
 const PUBLICO = path.join(RAIZ, 'public');
 
@@ -266,6 +268,67 @@ async function servirEstatico(req, res, caminho) {
   }
 }
 
+// ---------- fotos do corpo (só neste PC) ----------
+const EXT = { 'image/webp': '.webp', 'image/jpeg': '.jpg' };
+const MIME_FOTO = { '.webp': 'image/webp', '.jpg': 'image/jpeg' };
+
+async function listarArquivosDeFotos() {
+  const nomes = await fs.readdir(PASTA_FOTOS).catch(() => []);
+  return nomes.filter((n) => /^[^.]+\.(webp|jpg)$/.test(n) && RX_ID.test(n.split('.')[0]));
+}
+
+async function acharFoto(id, mini) {
+  for (const ext of Object.keys(MIME_FOTO)) {
+    const arq = path.join(PASTA_FOTOS, `${id}${mini ? '.mini' : ''}${ext}`);
+    try {
+      return { dados: await fs.readFile(arq), tipo: MIME_FOTO[ext] };
+    } catch { /* tenta a outra extensão */ }
+  }
+  return null;
+}
+
+async function rotaFotos(req, res, rota, url) {
+  try {
+    if (rota === '/api/fotos' && req.method === 'GET') {
+      const fotos = [];
+      for (const n of await listarArquivosDeFotos()) {
+        const st = await fs.stat(path.join(PASTA_FOTOS, n));
+        const id = n.split('.')[0];
+        fotos.push({ id, dia: id.slice(0, 10), criadaEm: st.mtime.toISOString(), tam: st.size });
+      }
+      fotos.sort((a, b) => (a.dia === b.dia ? (a.criadaEm < b.criadaEm ? 1 : -1) : a.dia < b.dia ? 1 : -1));
+      return responderJSON(res, 200, { fotos });
+    }
+    if (rota === '/api/fotos' && req.method === 'POST') {
+      const f = lerFotoNova(await lerCorpo(req, LIMITE_PEDIDO).catch(() => { throw new ErroFoto(413, 'foto grande demais'); }));
+      if ((await listarArquivosDeFotos()).length >= MAX_FOTOS_POR_CONTA) throw new ErroFoto(422, `Limite de ${MAX_FOTOS_POR_CONTA} fotos: apague alguma antes.`);
+      await fs.mkdir(PASTA_FOTOS, { recursive: true });
+      await fs.writeFile(path.join(PASTA_FOTOS, `${f.id}.mini${EXT[f.tipoMini]}`), f.mini);
+      await fs.writeFile(path.join(PASTA_FOTOS, `${f.id}${EXT[f.tipo]}`), f.dados);
+      return responderJSON(res, 200, { id: f.id, dia: f.dia });
+    }
+    const id = idDaRota(rota);
+    if (!id) return responderJSON(res, 404, { erro: 'foto não encontrada' });
+    if (req.method === 'GET') {
+      const f = await acharFoto(id, url.searchParams.has('mini'));
+      if (!f) return responderJSON(res, 404, { erro: 'foto não encontrada' });
+      res.writeHead(200, { 'content-type': f.tipo, 'cache-control': 'private, max-age=86400' });
+      return res.end(f.dados);
+    }
+    if (req.method === 'DELETE') {
+      for (const ext of Object.keys(MIME_FOTO)) {
+        await fs.rm(path.join(PASTA_FOTOS, `${id}${ext}`), { force: true });
+        await fs.rm(path.join(PASTA_FOTOS, `${id}.mini${ext}`), { force: true });
+      }
+      return responderJSON(res, 200, { ok: true });
+    }
+    return responderJSON(res, 405, { erro: 'método não aceito' });
+  } catch (e) {
+    if (e instanceof ErroFoto) return responderJSON(res, e.status, { erro: e.message });
+    throw e;
+  }
+}
+
 const servidor = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const rota = url.pathname;
@@ -321,6 +384,7 @@ const servidor = http.createServer(async (req, res) => {
       await hsk?.atualizar(true);
       return responderHsk(req, res);
     }
+    if (rota === '/api/fotos' || rota.startsWith('/api/fotos/')) return await rotaFotos(req, res, rota, url);
     if (rota.startsWith('/api/')) return responderJSON(res, 404, { erro: 'rota desconhecida' });
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end();
     return servirEstatico(req, res, rota);

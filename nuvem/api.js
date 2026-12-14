@@ -14,6 +14,7 @@ import { aplicarShape, lerPedido, segredoConfere } from './shape.js';
 import { atualizarResumo, rotaDisputa, ErroDisputa } from './disputa.js';
 import { buscarNoHevy, ErroHevy } from '../lib/hevy.js';
 import { criarClaude } from '../lib/claude.js';
+import { lerFotoNova, idDaRota, ErroFoto, LIMITE_PEDIDO, MAX_FOTOS_POR_CONTA } from '../lib/fotos.js';
 
 export const ADMINS = new Set(
   (process.env.OFENSIVA_ADMINS || 'araujo.fabio@usp.br').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
@@ -296,6 +297,50 @@ async function painelAdmin(p) {
   return { pessoas, acessos, porDia, como };
 }
 
+// ---------- fotos do corpo ----------
+
+/** Lista, envia, mostra e apaga as fotos da própria conta. Foto de outra conta = 404. */
+async function rotaFotos(req, res, rota, t) {
+  try {
+    const p = await banco();
+    const dono = (n) => `SELECT id FROM usuarios WHERE sub = $${n}`; // a conta do token ($n = t.sub)
+    if (rota === '/api/fotos' && req.method === 'GET') {
+      const r = await p.query(`SELECT id, dia, criado_em, octet_length(dados) AS tam FROM fotos WHERE usuario_id = (${dono(1)}) ORDER BY dia DESC, criado_em DESC`, [t.sub]);
+      return json(res, 200, { fotos: r.rows.map((x) => ({ id: x.id, dia: x.dia, criadaEm: x.criado_em, tam: x.tam })) });
+    }
+    if (rota === '/api/fotos' && req.method === 'POST') {
+      const f = lerFotoNova(await lerCorpo(req, LIMITE_PEDIDO).catch(() => { throw new ErroFoto(413, 'foto grande demais'); }));
+      const id = await transacao(async (c) => {
+        const u = await pessoaDoToken(c, t);
+        const n = (await c.query('SELECT count(*) AS n FROM fotos WHERE usuario_id = $1', [u.id])).rows[0].n;
+        if (n >= MAX_FOTOS_POR_CONTA) throw new ErroFoto(422, `Limite de ${MAX_FOTOS_POR_CONTA} fotos: apague alguma antes.`);
+        await c.query('INSERT INTO fotos (id, usuario_id, dia, tipo, dados, tipo_mini, mini) VALUES ($1, $2, $3, $4, $5, $6, $7)', [f.id, u.id, f.dia, f.tipo, f.dados, f.tipoMini, f.mini]);
+        return f.id;
+      });
+      return json(res, 200, { id, dia: f.dia });
+    }
+    const id = idDaRota(rota);
+    if (!id) return json(res, 404, { erro: 'foto não encontrada' });
+    if (req.method === 'GET') {
+      const mini = new URL(req.url, 'http://x').searchParams.has('mini');
+      const r = (await p.query(`SELECT ${mini ? 'tipo_mini AS tipo, mini AS dados' : 'tipo, dados'} FROM fotos WHERE id = $1 AND usuario_id = (${dono(2)})`, [id, t.sub])).rows[0];
+      if (!r) return json(res, 404, { erro: 'foto não encontrada' });
+      res.statusCode = 200;
+      res.setHeader('content-type', r.tipo);
+      res.setHeader('cache-control', 'private, max-age=86400');
+      return res.end(r.dados);
+    }
+    if (req.method === 'DELETE') {
+      await p.query(`DELETE FROM fotos WHERE id = $1 AND usuario_id = (${dono(2)})`, [id, t.sub]);
+      return json(res, 200, { ok: true });
+    }
+    return json(res, 405, { erro: 'método não aceito' });
+  } catch (e) {
+    if (e instanceof ErroFoto) return json(res, e.status, { erro: e.message });
+    throw e;
+  }
+}
+
 // ---------- rotas ----------
 
 export async function tratar(req, res) {
@@ -395,6 +440,8 @@ export async function tratar(req, res) {
         throw e;
       }
     }
+
+    if (rota === '/api/fotos' || rota.startsWith('/api/fotos/')) return await rotaFotos(req, res, rota, t);
 
     if (rota === '/api/admin' && req.method === 'GET') {
       if (!ADMINS.has(String(t.email).toLowerCase())) return json(res, 403, { erro: 'Só o admin vê isso.' });

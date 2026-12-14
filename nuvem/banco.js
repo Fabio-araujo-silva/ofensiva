@@ -106,6 +106,18 @@ CREATE TABLE IF NOT EXISTS grupo_eventos (
   em TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS grupo_eventos_grupo ON grupo_eventos(grupo_id, id DESC);
+-- fotos do corpo: só a própria pessoa vê (nunca entram no estado, no resumo nem na Disputa)
+CREATE TABLE IF NOT EXISTS fotos (
+  id TEXT PRIMARY KEY,
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  dia TEXT NOT NULL,
+  tipo TEXT NOT NULL,
+  dados BYTEA NOT NULL,
+  tipo_mini TEXT NOT NULL,
+  mini BYTEA NOT NULL,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS fotos_usuario ON fotos(usuario_id, dia DESC);
 `;
 
 let pool = null;
