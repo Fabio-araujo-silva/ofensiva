@@ -112,7 +112,8 @@ export function contaSequencia(hoje, ini, ok) {
   }
   return n;
 }
-function maiorSequencia(hoje, ini, ok) {
+/** A maior sequência de dias em que `ok(dia)` vale, de `ini` até hoje. */
+export function maiorSequencia(hoje, ini, ok) {
   let melhor = 0, atual = 0;
   for (let d = ini; d <= hoje; d = somaDias(d, 1)) {
     if (ok(d)) melhor = Math.max(melhor, ++atual);
