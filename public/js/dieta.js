@@ -355,3 +355,28 @@ function abrirMetas() {
   };
   const modal = abrirModal('Metas da dieta', area, { pe: [h('button', { class: 'btn-secundario', onClick: () => modal.fechar() }, 'Cancelar'), h('button', { class: 'btn-primario', onClick: salvar }, 'Salvar')] });
 }
+
+// ---------------------------------------------------------------------
+// a seção
+// ---------------------------------------------------------------------
+export function renderDieta() {
+  const raiz = document.getElementById('dieta');
+  if (!raiz) return;
+  manterCampos(raiz, () => desenhar(raiz));
+}
+
+function desenhar(raiz) {
+  const e = S.estado;
+  const s = saldoDoDia(e, S.dia);
+  const passado = S.dia !== S.hoje;
+  raiz.replaceChildren(
+    h('div', { class: 'cabecalho-secao' },
+      h('h2', { class: 'secao' }, 'Dieta'),
+      h('span', { class: 'nota-dia' }, passado ? dataMedia(S.dia) : 'hoje'),
+      h('div', { class: 'dt-acoes' },
+        h('button', { class: 'btn-texto', onClick: abrirCorpo }, 'corpo'),
+        h('button', { class: 'btn-texto', onClick: abrirMetas }, 'metas'))),
+    h('div', { class: 'dt-grade' },
+      h('div', { class: 'dt-col-a' }, cartaoSaldo(s), cartaoMacros(e, s.consumo), cartaoComidas(e, s.consumo)),
+      h('div', { class: 'dt-col-b' }, cartaoAgua(aguaDoDia(e, S.dia)), cartaoCreatina(creatinaDoDia(e, S.dia), e), cartaoGasto(s.gasto), cartaoSemana(e))));
+}

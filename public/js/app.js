@@ -15,6 +15,7 @@ import { renderSemana, rolarSemanais } from './semana.js';
 import { renderFoco, renderPilula, abrirFoco, alvoPomodoro, materia, sessoesDoDia, resumoHojePorMateria, temaAtual, abrirSessoesDoDia } from './pomodoro.js';
 import { renderMaterias } from './materias.js';
 import { renderAgenda, proximosEventos, relativo, aoVirarDia } from './agenda.js';
+import { renderDieta } from './dieta.js';
 import { resumoHsk } from './hsk.js';
 import { temaDe } from './temas.js';
 import { iniciarClaudinho, reagir, mostrarClaudinho } from './claudinho.js';
@@ -59,6 +60,7 @@ function renderTudo() {
   renderAno();
   renderMaterias();
   renderAgenda();
+  renderDieta();
   renderFoco();
   renderPilula();
   renderBotaoPomodoro();
