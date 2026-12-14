@@ -19,13 +19,17 @@ function medir() {
   const abas = document.querySelector('.nav-abas');
   if (!abas) { medidas = null; return; }
   const secoes = [];
-  for (const a of abas.querySelectorAll('a[data-sec]')) {
+  for (const a of abas.querySelectorAll('a[data-sec], [data-secs]')) {
     if (!a.getClientRects().length) continue; // aba que não existe neste tamanho de tela
-    const el = document.getElementById(a.dataset.sec);
-    if (el) secoes.push({ a, topo: el.getBoundingClientRect().top + scrollY });
+    // o "Mais" do celular responde por várias seções (as abas que ele guarda)
+    for (const id of (a.dataset.secs ?? a.dataset.sec).split(' ')) {
+      const el = document.getElementById(id);
+      if (el) secoes.push({ a, topo: el.getBoundingClientRect().top + scrollY });
+    }
   }
+  secoes.sort((x, y) => x.topo - y.topo);
   const pos = new Map();
-  for (const a of abas.querySelectorAll('a')) pos.set(a, { x: a.offsetLeft, w: a.offsetWidth });
+  for (const a of abas.querySelectorAll('a, .nav-mais')) pos.set(a, { x: a.offsetLeft, w: a.offsetWidth });
   medidas = { abas, secoes, pos, max: document.documentElement.scrollHeight - innerHeight };
   ultimaLente = '';
 }
