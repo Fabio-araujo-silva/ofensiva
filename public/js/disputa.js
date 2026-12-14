@@ -383,7 +383,7 @@ function sincronizarArena(p) {
       let b = arena.bichos.get(bicho.id);
       const assinatura = `${bicho.especie}|${bicho.cor}|${bicho.acessorio}|${humor}|${est.id}|${bicho.nome}`;
       if (!b) {
-        const el = h('button', { class: 'ar-bicho', role: 'listitem', onClick: (ev) => { ev.stopPropagation(); abrirMenuBicho(p, arena.bichos.get(bicho.id)); } });
+        const el = h('button', { class: 'ar-bicho', role: 'listitem', onClick: (ev) => { ev.stopPropagation(); abrirMenuBicho(V.painel, arena.bichos.get(bicho.id)); } });
         b = { id: bicho.id, dono: m.id, el, x: 50, y: 50, xAntes: 50 };
         arena.bichos.set(bicho.id, b);
         arena.el.append(el);
@@ -426,5 +426,46 @@ function passearTodos() {
     a.ocupadoAte = b.ocupadoAte = Date.now() + 3000;
     moverPara(a, b.x + (a.x < b.x ? -9 : 9), b.y);
     setTimeout(() => estourar(b, BRINCADEIRAS[Math.floor(Math.random() * BRINCADEIRAS.length)]), 900);
+  }
+}
+
+/** O menu de interações ao tocar num bichinho (no seu: carinho e festa). */
+function abrirMenuBicho(p, b) {
+  fecharMenu();
+  if (!p || !b) return;
+  const meu = b.dono === p.eu;
+  const opcoes = INTERACOES.filter((i) => !meu || i.id === 'carinho' || i.id === 'festa');
+  const menu = h('div', { class: 'ar-menu', role: 'menu', style: { left: `${b.x}%`, top: `${b.y}%` }, onClick: (ev) => ev.stopPropagation() },
+    h('div', { class: 'ar-menu-tit' }, h('b', null, b.nome), h('small', null, `${meu ? 'seu' : `de ${b.donoNome}`} · ${HUMORES[b.humor].emoji} ${HUMORES[b.humor].frase}`)),
+    h('div', { class: 'ar-menu-ops' }, opcoes.map((i) => h('button', { role: 'menuitem', onClick: () => { fecharMenu(); interagir(p, b, i); } }, h('span', null, i.emoji), i.nome))));
+  arena.el.append(menu);
+  arena.menu = menu;
+  setTimeout(() => addEventListener('click', fecharMenu, { once: true }), 0);
+}
+function fecharMenu() { arena.menu?.remove(); arena.menu = null; }
+
+/** Manda a interação pro grupo e já anima aqui (os outros veem no próximo tique do tempo real). */
+async function interagir(p, alvo, i) {
+  animarInteracao(p.eu, alvo, i);
+  try {
+    const r = await api(`/grupos/${p.grupo.id}/interacoes`, { metodo: 'POST', corpo: { tipo: i.id, alvo: alvo.dono, bicho: alvo.id } });
+    if (r?.id) V.eventosVistos.add(r.id);
+  } catch (err) { avisar(err.message); }
+}
+
+/** Um bichinho do autor corre até o alvo e solta os emojis da interação. */
+function animarInteracao(autorId, alvo, i) {
+  if (!alvo) return;
+  const meus = [...arena.bichos.values()].filter((b) => b.dono === autorId && b !== alvo);
+  const vai = meus[Math.floor(Math.random() * meus.length)];
+  const agora = Date.now();
+  alvo.ocupadoAte = agora + 2600;
+  if (vai) {
+    vai.ocupadoAte = agora + 2600;
+    moverPara(vai, alvo.x + (vai.x < alvo.x ? -10 : 10), alvo.y);
+    setTimeout(() => { estourar(alvo, i.emoji, i.id === 'festa' ? 5 : 3); alvo.el.classList.add(`fx-${i.id}`); setTimeout(() => alvo.el.classList.remove(`fx-${i.id}`), 1200); }, 750);
+  } else {
+    estourar(alvo, i.emoji, i.id === 'festa' ? 5 : 3);
+    alvo.el.classList.add(`fx-${i.id}`); setTimeout(() => alvo.el.classList.remove(`fx-${i.id}`), 1200);
   }
 }
