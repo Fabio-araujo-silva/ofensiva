@@ -65,6 +65,13 @@ CREATE TABLE IF NOT EXISTS resumos (
   resumo JSONB NOT NULL,
   atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS grupos (
+  id SERIAL PRIMARY KEY,
+  nome TEXT NOT NULL,
+  codigo TEXT UNIQUE NOT NULL,
+  dono_id INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 `;
 
 let pool = null;
