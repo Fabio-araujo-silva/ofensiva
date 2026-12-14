@@ -87,3 +87,34 @@ function alternarCreatina() {
     }
   });
 }
+
+// ---------------------------------------------------------------------
+// cartões
+// ---------------------------------------------------------------------
+
+/** O saldo do dia em destaque: déficit (verde) ou superávit (laranja), e o que resta da meta. */
+function cartaoSaldo(s) {
+  const { consumo, gasto, saldo, tipo, meta, resta } = s;
+  const max = Math.max(consumo.kcal, gasto?.total ?? 0, meta, 1);
+  const rotulo = tipo === 'deficit' ? 'déficit' : tipo === 'superavit' ? 'superávit' : tipo === 'equilibrio' ? 'no zero a zero' : 'saldo';
+  const gramas = saldo == null ? null : Math.round((saldo / KCAL_POR_KG) * 1000);
+  return h('div', { class: `card dt-saldo ${tipo ?? 'sem-gasto'}` },
+    h('div', { class: 'dt-saldo-topo' },
+      h('div', null,
+        h('div', { class: 'rotulo' }, saldo == null ? 'Comida do dia' : `Saldo · ${rotulo}`),
+        h('div', { class: 'dt-saldo-num' }, saldo == null ? kcal(consumo.kcal) : `${sinal(saldo)} kcal`),
+        h('p', { class: 'dt-saldo-sub' }, saldo == null
+          ? 'Preencha peso, altura e sexo pra ver quanto o corpo gastou e o saldo do dia.'
+          : tipo === 'deficit' ? `Comeu menos do que gastou: ≈ ${fmt(Math.abs(gramas), 0)} g de gordura a menos.`
+          : tipo === 'superavit' ? `Comeu mais do que gastou: ≈ ${fmt(gramas, 0)} g a mais.`
+          : 'Comeu quase exatamente o que gastou.')),
+      h('div', { class: `dt-resta ${resta < 0 ? 'passou' : ''}` },
+        h('b', null, resta < 0 ? sinal(-resta) : fmt(resta, 0)),
+        h('span', null, resta < 0 ? 'kcal acima da meta' : 'kcal ainda cabem'),
+        h('small', null, `meta ${fmt(meta, 0)}`))),
+    h('div', { class: 'dt-barras' },
+      h('div', { class: 'dt-barra comeu' }, h('span', null, 'Comeu'), h('div', { class: 'dt-trilho' }, h('i', { style: { width: `${(consumo.kcal / max) * 100}%` } })), h('b', null, kcal(consumo.kcal))),
+      gasto ? h('div', { class: 'dt-barra gastou' }, h('span', null, 'Gastou'), h('div', { class: 'dt-trilho' }, h('i', { style: { width: `${(gasto.total / max) * 100}%` } })), h('b', null, kcal(gasto.total))) : null,
+      h('div', { class: 'dt-barra meta' }, h('span', null, 'Meta'), h('div', { class: 'dt-trilho' }, h('i', { style: { width: `${(meta / max) * 100}%` } })), h('b', null, kcal(meta)))),
+    saldo == null ? h('button', { class: 'btn-primario dt-cta', onClick: abrirCorpo }, 'Preencher meu corpo') : null);
+}
