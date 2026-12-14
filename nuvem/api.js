@@ -11,6 +11,7 @@ import { usuarioDoPedido } from './verificar-login.mjs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { hashChave, gerarChavePc } from './chaves.js';
 import { aplicarShape, lerPedido, segredoConfere } from './shape.js';
+import { atualizarResumo } from './disputa.js';
 
 export const ADMINS = new Set(
   (process.env.OFENSIVA_ADMINS || 'araujo.fabio@usp.br').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
@@ -163,6 +164,15 @@ export async function salvarEstado(c, usuario, revCliente, estado, forcar) {
      ON CONFLICT (usuario_id) DO UPDATE SET rev = EXCLUDED.rev, estado = EXCLUDED.estado, atualizado_em = now()`,
     [usuario.id, rev, estado],
   );
+  // o resumo que os amigos veem na Disputa acompanha cada gravação; se falhar, o estado já está salvo
+  await c.query('SAVEPOINT resumo');
+  try {
+    await atualizarResumo(c, usuario.id, estado);
+    await c.query('RELEASE SAVEPOINT resumo');
+  } catch (e) {
+    console.error('[ofensiva/nuvem] resumo', e?.message);
+    await c.query('ROLLBACK TO SAVEPOINT resumo');
+  }
   return { conflito: false, rev };
 }
 
