@@ -315,3 +315,43 @@ function abrirCorpo() {
   };
   const modal = abrirModal('Seu corpo', area, { pe: [h('button', { class: 'btn-secundario', onClick: () => modal.fechar() }, 'Cancelar'), h('button', { class: 'btn-primario', onClick: salvar }, 'Salvar')] });
 }
+
+const CAMPOS_META = [
+  { id: 'kcal', rot: 'Calorias do dia', un: 'kcal', min: 800, max: 6000 },
+  { id: 'p', rot: 'Proteína', un: 'g', min: 0, max: 500 },
+  { id: 'c', rot: 'Carboidrato', un: 'g', min: 0, max: 900 },
+  { id: 'g', rot: 'Gordura', un: 'g', min: 0, max: 300 },
+  { id: 'aguaMl', rot: 'Água', un: 'ml', min: 500, max: 8000 },
+  { id: 'creatinaG', rot: 'Creatina', un: 'g', min: 1, max: 20 },
+];
+
+/** As metas do dia. "Calcular pelo peso": 2 g/kg de proteína, 0,8 g/kg de gordura e o resto em carbo. */
+function abrirMetas() {
+  const e = S.estado;
+  const w = Object.fromEntries(CAMPOS_META.map((c) => [c.id, String(e.nutricao.metas[c.id] ?? METAS_PADRAO[c.id])]));
+  const area = h('div', { class: 'dt-modal' });
+  const peso = e.nutricao.corpo?.pesoKg;
+  const desenhar = () => area.replaceChildren(
+    h('div', { class: 'dt-metas-grade' }, CAMPOS_META.map((c) => h('div', { class: 'campo' },
+      h('label', null, `${c.rot} (${c.un})`),
+      h('input', { type: 'text', inputmode: 'decimal', value: w[c.id], onInput: (ev) => (w[c.id] = ev.target.value) })))),
+    peso ? h('button', { class: 'btn-secundario', onClick: () => {
+      const kc = numeroLivre(w.kcal) || METAS_PADRAO.kcal;
+      const p = Math.round(peso * 2), g = Math.round(peso * 0.8);
+      Object.assign(w, { p: String(p), g: String(g), c: String(Math.max(0, Math.round((kc - p * 4 - g * 9) / 4))) });
+      desenhar();
+    } }, `Calcular macros pelo peso (${fmt(peso)} kg)`) : h('p', { class: 'ajuda' }, 'Preencha o corpo pra calcular os macros pelo peso.'),
+    h('p', { class: 'ajuda' }, 'Se o Shape mandar a meta de calorias do dia, ela vale no lugar desta.'));
+  desenhar();
+  const salvar = () => {
+    const novas = {};
+    for (const c of CAMPOS_META) {
+      const n = numeroLivre(w[c.id]);
+      if (n == null || n < c.min || n > c.max) return avisar(`${c.rot}: entre ${fmt(c.min, 0)} e ${fmt(c.max, 0)} ${c.un}`);
+      novas[c.id] = Math.round(n);
+    }
+    mudar((st) => (st.nutricao.metas = { ...st.nutricao.metas, ...novas }));
+    modal.fechar();
+  };
+  const modal = abrirModal('Metas da dieta', area, { pe: [h('button', { class: 'btn-secundario', onClick: () => modal.fechar() }, 'Cancelar'), h('button', { class: 'btn-primario', onClick: salvar }, 'Salvar')] });
+}
