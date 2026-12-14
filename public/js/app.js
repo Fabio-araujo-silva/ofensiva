@@ -16,6 +16,7 @@ import { renderFoco, renderPilula, abrirFoco, alvoPomodoro, materia, sessoesDoDi
 import { renderMaterias } from './materias.js';
 import { renderAgenda, proximosEventos, relativo, aoVirarDia } from './agenda.js';
 import { renderDieta } from './dieta.js';
+import { renderTreino } from './treino-ui.js';
 import { resumoHsk } from './hsk.js';
 import { temaDe } from './temas.js';
 import { iniciarClaudinho, reagir, mostrarClaudinho } from './claudinho.js';
@@ -61,6 +62,7 @@ function renderTudo() {
   renderMaterias();
   renderAgenda();
   renderDieta();
+  renderTreino();
   renderFoco();
   renderPilula();
   renderBotaoPomodoro();

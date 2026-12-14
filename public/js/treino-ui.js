@@ -3,7 +3,7 @@
 // "Concluir treino", que marca o hábito da academia (com a rotina como tag).
 // GymRats não tem API pública: a ponte é o check-in pronto (imagem + texto) pra
 // postar lá pelo compartilhar do celular.
-import { h, ICONES, somaDias, dataMedia, fmt, diaSemana, inicioSemana, LETRAS_SEMANA } from './util.js';
+import { h, ICONES, somaDias, dataMedia, fmt, diaSemana, inicioSemana, LETRAS_SEMANA, manterCampos } from './util.js';
 import { S, mudar, abrirModal, avisar } from './store.js';
 import { apiFetch, chaveLocal } from './nuvem.js';
 import {
@@ -341,4 +341,23 @@ async function compartilharGymRats(e, rotina, td) {
   }
   try { await navigator.clipboard.writeText(texto); avisar('Imagem baixada e texto copiado: é só postar no check-in do GymRats', 5000); }
   catch { avisar('Imagem baixada: é só postar no check-in do GymRats', 5000); }
+}
+
+// ---------------------------------------------------------------------
+// a seção
+// ---------------------------------------------------------------------
+export function renderTreino() {
+  const raiz = document.getElementById('treino');
+  if (!raiz) return;
+  const e = S.estado;
+  const passado = S.dia !== S.hoje;
+  const { rotina } = treinoDoDia(e, S.dia);
+  // manterCampos guarda os minutos digitados enquanto o resto redesenha
+  manterCampos(raiz, () => raiz.replaceChildren(
+    h('div', { class: 'cabecalho-secao' },
+      h('h2', { class: 'secao' }, 'Treino'),
+      h('span', { class: 'nota-dia' }, passado ? dataMedia(S.dia) : rotina ? `hoje: ${rotina.titulo}` : 'hoje')),
+    h('div', { class: 'tr-grade' },
+      h('div', { class: 'tr-col-a' }, cartaoDoDia(e), cartaoPlano(e)),
+      h('div', { class: 'tr-col-b' }, cartaoRotinas(e), cartaoHistorico(e)))));
 }
