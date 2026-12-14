@@ -90,6 +90,13 @@ CREATE TABLE IF NOT EXISTS bichinhos (
   atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS bichinhos_usuario ON bichinhos(usuario_id);
+CREATE TABLE IF NOT EXISTS trofeus (
+  grupo_id INTEGER NOT NULL REFERENCES grupos(id) ON DELETE CASCADE,
+  semana TEXT NOT NULL,
+  resultado JSONB NOT NULL,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (grupo_id, semana)
+);
 `;
 
 let pool = null;
