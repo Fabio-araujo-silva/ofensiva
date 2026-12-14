@@ -118,3 +118,32 @@ function cartaoSaldo(s) {
       h('div', { class: 'dt-barra meta' }, h('span', null, 'Meta'), h('div', { class: 'dt-trilho' }, h('i', { style: { width: `${(meta / max) * 100}%` } })), h('b', null, kcal(meta)))),
     saldo == null ? h('button', { class: 'btn-primario dt-cta', onClick: abrirCorpo }, 'Preencher meu corpo') : null);
 }
+
+const PARCELAS = [
+  { id: 'basal', nome: 'Basal', ajuda: 'o corpo parado, 24 h', cor: '#8ec5f5' },
+  { id: 'diaADia', nome: 'Dia a dia', ajuda: 'ficar em pé, se mexer', cor: '#b3b3ec' },
+  { id: 'digestao', nome: 'Digestão', ajuda: 'proteína custa mais', cor: '#f6c98b' },
+  { id: 'passos', nome: 'Passos', ajuda: '', cor: '#86d0c5' },
+  { id: 'andares', nome: 'Escadas', ajuda: '', cor: '#a6dd8f' },
+  { id: 'treino', nome: 'Treino', ajuda: 'musculação', cor: '#ff8a65' },
+];
+
+/** De onde veio o gasto: uma barra empilhada com as parcelas e a lista delas. */
+function cartaoGasto(gasto) {
+  if (!gasto) return null;
+  if (gasto.origem === 'shape') {
+    return h('div', { class: 'card dt-gasto' },
+      h('h3', null, 'Gasto do dia'),
+      h('div', { class: 'dt-gasto-total' }, kcal(gasto.total)),
+      h('p', { class: 'ajuda' }, 'Calculado no Shape (basal, digestão, passos, escadas e treino). Abra o Shape pra ver as parcelas.'));
+  }
+  const partes = PARCELAS.filter((p) => gasto[p.id] > 0);
+  return h('div', { class: 'card dt-gasto' },
+    h('div', { class: 'dt-gasto-cab' }, h('h3', null, 'Gasto do dia'), h('div', { class: 'dt-gasto-total' }, kcal(gasto.total))),
+    h('div', { class: 'dt-pilha', role: 'img', 'aria-label': partes.map((p) => `${p.nome} ${gasto[p.id]} kcal`).join(', ') },
+      partes.map((p) => h('i', { style: { '--c': p.cor, flexGrow: String(gasto[p.id]) }, title: `${p.nome}: ${kcal(gasto[p.id])}` }))),
+    h('ul', { class: 'dt-parcelas' }, partes.map((p) => h('li', { style: { '--c': p.cor } },
+      h('i'),
+      h('span', null, p.nome, h('small', null, p.id === 'passos' ? `${fmt(gasto.qtdPassos, 0)} passos` : p.id === 'andares' ? `${fmt(gasto.qtdAndares, 0)} andares` : p.ajuda)),
+      h('b', null, fmt(gasto[p.id], 0))))));
+}
