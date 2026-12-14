@@ -643,3 +643,48 @@ function abrirBichinho(atual = null) {
   pe.push(h('button', { class: 'btn-primario', onClick: salvar }, atual ? 'Salvar' : 'Adotar'));
   const modal = abrirModal(atual ? `Editar ${atual.nome}` : 'Adotar um bichinho', area, { largo: true, pe });
 }
+
+// ---------------------------------------------------------------------
+// cartões do grupo e a seção
+// ---------------------------------------------------------------------
+function cartaoArena(p) {
+  const meus = p.membros.find((m) => m.id === p.eu)?.bichinhos ?? [];
+  const algum = p.membros.some((m) => m.bichinhos.length);
+  const chao = sincronizarArena(p);
+  return h('div', { class: 'card ds-arena' },
+    h('div', { class: 'dt-cab' },
+      h('h3', null, 'Arena'),
+      h('div', { class: 'ds-meus' },
+        meus.map((b) => h('button', { class: 'ds-meu', title: `Editar ${b.nome}`, onClick: () => abrirBichinho(b) }, h('span', { html: svgBichinho(b, 'feliz') }), b.nome)),
+        meus.length < MAX_BICHINHOS ? h('button', { class: 'btn-secundario ds-adotar', onClick: () => abrirBichinho() }, h('span', { html: ICONES.mais }), meus.length ? 'Adotar' : 'Adotar um bichinho') : null)),
+    h('div', { class: 'ar-palco' }, chao,
+      !algum ? h('div', { class: 'ar-vazio' }, h('b', null, 'A arena está vazia'), h('span', null, 'Adote um bichinho: ele anda por aqui com os dos amigos, cresce com sua ofensiva e fica feliz ou triste conforme o seu dia.')) : null),
+    algum ? h('p', { class: 'ajuda' }, 'Toque num bichinho pra fazer carinho, cutucar, torcer, provocar ou festa — o dono vê na hora.') : null);
+}
+
+function cabecalho(p) {
+  const multi = (V.grupos?.length ?? 0) > 1;
+  return h('div', { class: 'cabecalho-secao ds-cab' },
+    h('h2', { class: 'secao' }, 'Disputa'),
+    p ? h('button', { class: 'ds-grupo-nome', onClick: () => abrirAjustesGrupo(p), title: 'Ajustes do grupo' }, p.grupo.name ?? p.grupo.nome, h('small', null, `${p.membros.length} ${p.membros.length === 1 ? 'pessoa' : 'pessoas'}`)) : null,
+    p ? h('span', { class: `ds-vivo ${Date.now() - V.vivoEm < 15000 ? 'on' : ''}`, title: 'Atualiza sozinho a cada poucos segundos' }, h('i'), 'ao vivo') : null,
+    h('div', { class: 'ds-cab-acoes' },
+      multi ? h('select', { class: 'ds-sel-grupo', 'aria-label': 'Grupo', onChange: (ev) => abrirGrupo(Number(ev.target.value)) },
+        V.grupos.map((g) => h('option', { value: String(g.id), selected: g.id === V.grupoId }, `${g.nome} (${g.membros})`))) : null,
+      p ? h('button', { class: 'btn-secundario', onClick: () => copiarLink(p.grupo.codigo, p.grupo.nome) }, h('span', { html: ICONES.mais }), 'Convidar') : null,
+      V.grupos?.length ? h('button', { class: 'btn-texto', onClick: abrirNovoGrupo }, 'novo grupo') : null));
+}
+
+/** Sem grupo ainda: criar um ou explicar o link. */
+function cartaoComecar() {
+  let nome = '';
+  const criar = () => criarGrupo(nome);
+  return h('div', { class: 'card ds-comecar' },
+    h('div', { class: 'ds-comecar-arte', 'aria-hidden': 'true' }, '🏆'),
+    h('h3', null, 'Dispute a ofensiva com os amigos'),
+    h('p', null, 'Crie um grupo, mande o link e acompanhem ao vivo quem está mantendo Estudo, Treino e Dieta. Domingo à meia-noite, quem tiver a maior média dos 3 macros na semana leva o troféu.'),
+    h('div', { class: 'linha ds-criar' },
+      h('input', { type: 'text', class: 'cresce', maxlength: '40', placeholder: 'Nome do grupo (ex.: Os Imparáveis)', 'data-campo': 'ds-nome-grupo', onInput: (ev) => (nome = ev.target.value), onKeydown: (ev) => { if (ev.key === 'Enter') criar(); } }),
+      h('button', { class: 'btn-primario', onClick: criar }, 'Criar grupo')),
+    h('p', { class: 'ajuda' }, 'Recebeu um link? É só abrir: o convite aparece aqui depois do login.'));
+}
