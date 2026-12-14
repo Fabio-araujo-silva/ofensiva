@@ -9,6 +9,7 @@ import {
   METAS_PADRAO, consumoDoDia, gastoDoDia, saldoDoDia, saldoAcumulado, aguaDoDia, creatinaDoDia, habitosDaDieta, idadeEm, corpoCompleto, KCAL_POR_KG,
   FATOR_PADRAO, fatorDeAtividade,
 } from './nutri.js';
+import { cartaoPeso, cartaoFotos } from './corpo.js';
 
 const kcal = (n) => `${fmt(Math.round(n), 0)} kcal`;
 const sinal = (n) => (n > 0 ? `+${fmt(Math.round(n), 0)}` : n < 0 ? `−${fmt(Math.abs(Math.round(n)), 0)}` : '0');
@@ -435,5 +436,5 @@ function desenhar(raiz) {
         h('button', { class: 'btn-texto', onClick: abrirMetas }, 'metas'))),
     h('div', { class: 'dt-grade' },
       h('div', { class: 'dt-col-a' }, cartaoSaldo(e, s), cartaoMacros(e, s.consumo), cartaoComidas(e, s.consumo)),
-      h('div', { class: 'dt-col-b' }, cartaoAgua(aguaDoDia(e, S.dia)), cartaoCreatina(creatinaDoDia(e, S.dia), e), cartaoGasto(s.gasto), cartaoSemana(e))));
+      h('div', { class: 'dt-col-b' }, cartaoPeso(e), cartaoAgua(aguaDoDia(e, S.dia)), cartaoCreatina(creatinaDoDia(e, S.dia), e), cartaoGasto(s.gasto), cartaoSemana(e), cartaoFotos())));
 }

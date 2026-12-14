@@ -7,7 +7,7 @@
 //   e.nutricao.corpo  = { sexo, pesoKg, alturaCm, fator }   (a idade sai do perfil.nascimento; fator padrão 1,3)
 //   e.nutricao.metas  = { kcal, p, c, g, aguaMl, creatinaG, deficit }   (deficit = kcal/dia abaixo do gasto: a meta da Dieta)
 //   e.nutricao.dias[dia] = { itens: [{ id, nome, kcal, p, c, g, refeicao, em }], shape: { kcal, p, c, g, gasto, meta, em } }
-import { somaDias } from './util.js';
+import { somaDias, diffDias } from './util.js';
 
 /** 1 kg de gordura corporal ≈ 7.700 kcal. */
 export const KCAL_POR_KG = 7700;
@@ -45,6 +45,10 @@ export function normalizarNutricao(e) {
   n.metas = { ...METAS_PADRAO, ...(n.metas && typeof n.metas === 'object' ? n.metas : {}) };
   n.dias = n.dias && typeof n.dias === 'object' ? n.dias : {};
   for (const d of Object.values(n.dias)) if (d && !Array.isArray(d.itens)) d.itens = [];
+  // pesagens: { 'AAAA-MM-DD': kg }
+  const pesos = n.pesos && typeof n.pesos === 'object' ? n.pesos : {};
+  for (const [d, kg] of Object.entries(pesos)) if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !(Number(kg) >= 25 && Number(kg) <= 350)) delete pesos[d];
+  n.pesos = pesos;
   e.nutricao = n;
   return n;
 }
@@ -92,9 +96,9 @@ function metricaCom(e, teste) {
  * Os hábitos que conversam com a dieta, achados pelo formato (cada pessoa monta os seus):
  * calorias, água, creatina, passos, andares e o treino de academia.
  */
-const CACHE = { e: null, habitos: null, n: -1, achados: null, dieta: new Map() };
+const CACHE = { e: null, habitos: null, n: -1, achados: null, dieta: new Map(), pesos: null, listaPesos: [] };
 /** Esquece o que foi calculado (o estado mudou): chamado junto do limparCache dos hábitos. */
-export function limparCacheNutri() { CACHE.e = null; CACHE.achados = null; CACHE.dieta.clear(); }
+export function limparCacheNutri() { CACHE.e = null; CACHE.achados = null; CACHE.dieta.clear(); CACHE.pesos = null; }
 
 export function habitosDaDieta(e) {
   if (CACHE.achados && CACHE.e === e && CACHE.habitos === e.habitos && CACHE.n === (e.habitos?.length ?? 0)) return CACHE.achados;
@@ -171,7 +175,8 @@ function kcalMovimento(e, dia, par, formula) {
  */
 export function gastoDoDia(e, dia, { diaInteiro = false } = {}) {
   const f = diaInteiro ? 1 : fracaoDoDia(dia); // diaInteiro = a projeção das 24 h
-  const corpo = e.nutricao?.corpo;
+  // o peso daquele dia (pela balança), não só o do cadastro: o basal acompanha o emagrecimento
+  const corpo = e.nutricao?.corpo && { ...e.nutricao.corpo, pesoKg: pesoEm(e, dia) ?? e.nutricao.corpo.pesoKg };
   const idade = idadeEm(e.perfil?.nascimento, dia);
   if (!corpo || !corpoCompleto(corpo, idade)) {
     const shape = e.nutricao?.dias?.[dia]?.shape;
@@ -265,4 +270,80 @@ export function creatinaDoDia(e, dia) {
   let seguidos = 0;
   for (let d = tomou(dia) ? dia : somaDias(dia, -1); tomou(d) && seguidos < 3650; d = somaDias(d, -1)) seguidos++;
   return { habito: h, tomou: tomou(dia), seguidos };
+}
+
+// ---------------------------------------------------------------------
+// peso: pesagens, tendência e a calibragem do gasto pela balança
+// ---------------------------------------------------------------------
+
+/** As pesagens em ordem de data: [{ dia, kg }]. */
+export function pesosOrdenados(e) {
+  const pesos = e.nutricao?.pesos;
+  if (!pesos) return [];
+  if (CACHE.pesos === pesos) return CACHE.listaPesos;
+  CACHE.pesos = pesos;
+  CACHE.listaPesos = Object.entries(pesos).filter(([, kg]) => kg > 0).sort(([a], [b]) => (a < b ? -1 : 1)).map(([dia, kg]) => ({ dia, kg: Number(kg) }));
+  return CACHE.listaPesos;
+}
+
+/** O peso valendo num dia: a última pesagem até ele (antes da primeira, a primeira). Sem pesagens → null. */
+export function pesoEm(e, dia) {
+  const l = pesosOrdenados(e);
+  if (!l.length) return null;
+  let r = l[0].kg;
+  for (const p of l) {
+    if (p.dia > dia) break;
+    r = p.kg;
+  }
+  return r;
+}
+
+/**
+ * A tendência do peso: reta (mínimos quadrados) pelas pesagens de [dia − janela + 1, dia].
+ * Tira o ruído de água e intestino. → { n, primeiro, ultimo, span, kgDia, kgSemana, kgFim } ou null
+ * (precisa de 3 pesagens cobrindo 5 dias ou mais).
+ */
+export function tendenciaPeso(e, dia, janela = 28) {
+  const ini = somaDias(dia, -(janela - 1));
+  const pts = pesosOrdenados(e).filter((p) => p.dia >= ini && p.dia <= dia);
+  if (pts.length < 3) return null;
+  const xs = pts.map((p) => diffDias(ini, p.dia));
+  const span = xs[xs.length - 1] - xs[0];
+  if (span < 5) return null;
+  const mx = xs.reduce((a, b) => a + b, 0) / xs.length;
+  const my = pts.reduce((a, p) => a + p.kg, 0) / pts.length;
+  let sxy = 0, sxx = 0;
+  pts.forEach((p, i) => { sxy += (xs[i] - mx) * (p.kg - my); sxx += (xs[i] - mx) ** 2; });
+  const kgDia = sxy / sxx;
+  const kgFim = my + kgDia * (diffDias(ini, pts[pts.length - 1].dia) - mx);
+  return { n: pts.length, primeiro: pts[0].dia, ultimo: pts[pts.length - 1].dia, span, kgDia, kgSemana: kgDia * 7, kgFim };
+}
+
+/**
+ * A calibragem pela balança (o "gasto adaptativo"): no período das pesagens, o gasto real é
+ * o que comeu em média menos o que o peso mudou (7.700 kcal por kg). Comparado à fórmula,
+ * sai o fator de atividade que faz a conta bater com a balança.
+ * Precisa de 14+ dias de pesagens (tendência) e de comida lançada em 80% dos dias do período.
+ * → null (pouco dado) | { faltaComida, dias, diasComComida } | { dias, consumo, real, formula, fatorSugerido, kgSemana }
+ */
+export function calibragem(e, dia, janela = 28) {
+  const t = tendenciaPeso(e, dia, janela);
+  if (!t || t.span < 14) return null;
+  // a comida de [primeira pesagem, última) é a que a balança da última pesagem já mostra
+  const dias = Array.from({ length: t.span }, (_, i) => somaDias(t.primeiro, i));
+  const comComida = dias.filter((d) => consumoDoDia(e, d).kcal > 0);
+  if (comComida.length < dias.length * 0.8) return { faltaComida: true, dias: dias.length, diasComComida: comComida.length };
+  const media = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const consumo = media(comComida.map((d) => consumoDoDia(e, d).kcal));
+  const real = consumo - t.kgDia * KCAL_POR_KG;
+  const gastos = dias.map((d) => gastoDoDia(e, d, { diaInteiro: true }));
+  if (gastos.some((g) => !g || g.origem !== 'conta')) return { dias: dias.length, consumo, real, formula: null, fatorSugerido: null, kgSemana: t.kgSemana };
+  const formula = media(gastos.map((g) => g.total));
+  const cardio = media(gastos.map((g) => g.passos + g.andares));
+  const basalMedio = media(gastos.map((g) => g.basal));
+  const f = (real - cardio) / basalMedio;
+  return {
+    dias: dias.length, consumo: Math.round(consumo), real: Math.round(real), formula: Math.round(formula),
+    fatorSugerido: Math.round(Math.min(2.5, Math.max(1, f)) * 100) / 100, kgSemana: t.kgSemana,
+  };
 }

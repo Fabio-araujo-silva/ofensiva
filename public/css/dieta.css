@@ -128,13 +128,47 @@
 .dt-modal { display: flex; flex-direction: column; gap: 16px; }
 .dt-metas-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 
+/* peso */
+.dt-peso-form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dt-peso-form label { font-weight: 900; color: var(--suave); font-size: 13px; min-width: 44px; }
+.dt-peso-form input { width: 96px; font-size: 20px; font-weight: 900; text-align: right; font-variant-numeric: tabular-nums; padding: 8px 10px; }
+.dt-peso-un { font-weight: 900; color: var(--suave); margin-left: -2px; }
+.dt-peso-graf svg { display: block; width: 100%; height: auto; overflow: visible; }
+.dt-peso-graf text { font-size: 9px; font-weight: 800; fill: var(--apagado); font-variant-numeric: tabular-nums; }
+.dt-peso-graf .grade { stroke: var(--vazio); stroke-width: 1; }
+.dt-peso-graf .ponto { fill: color-mix(in srgb, #8ec5f5 55%, transparent); }
+.dt-peso-graf .media { fill: none; stroke: #8ec5f5; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.dt-peso-graf .fim { fill: #8ec5f5; stroke: var(--painel); stroke-width: 2; }
+.dt-calib { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 16px; background: var(--painel2); }
+.dt-calib p { margin: 0; font-weight: 700; }
+.dt-calib .ajuda { font-weight: 600; }
+.dt-calib .btn-secundario { align-self: flex-start; }
+
+/* fotos do corpo */
+.dt-fotos-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.dt-foto { position: relative; padding: 0; border: 0; border-radius: 14px; overflow: hidden; aspect-ratio: 3 / 4; background: var(--painel2); cursor: pointer; }
+.dt-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dt-foto img.falhou { visibility: hidden; }
+.dt-foto span { position: absolute; left: 6px; bottom: 6px; font-size: 11px; font-weight: 900; padding: 2px 6px; border-radius: 999px; background: rgba(0, 0, 0, .55); color: #fff; }
+.dt-foto:focus-visible { outline: 3px solid var(--foco, #8ec5f5); outline-offset: 2px; }
+.dt-fotos-pe { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.dt-fotos-pe small { color: var(--apagado); font-weight: 700; font-size: 11.5px; }
+.dt-fotos .erro { color: var(--perigo); }
+.dt-foto-ver { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.dt-foto-ver img { max-width: 100%; max-height: 70vh; border-radius: 16px; object-fit: contain; }
+.dt-comparar { display: flex; flex-direction: column; gap: 10px; }
+.dt-comparar-lados { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dt-comparar figure { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dt-comparar img { width: 100%; max-height: 62vh; object-fit: contain; border-radius: 14px; background: var(--painel2); }
+.dt-comparar select { width: 100%; }
+
 /* ---------- responsivo ---------- */
 @media (max-width: 900px) {
   .dt-grade { grid-template-columns: minmax(0, 1fr); }
   /* no celular, água e creatina sobem logo depois do saldo */
   .dt-col-a, .dt-col-b { display: contents; }
-  .dt-saldo { order: 1; } .dt-agua { order: 2; } .dt-creatina { order: 3; } .dt-macros { order: 4; }
-  .dt-comidas { order: 5; } .dt-gasto { order: 6; } .dt-semana { order: 7; }
+  .dt-saldo { order: 1; } .dt-peso { order: 2; } .dt-agua { order: 3; } .dt-creatina { order: 4; } .dt-macros { order: 5; }
+  .dt-comidas { order: 6; } .dt-gasto { order: 7; } .dt-semana { order: 8; } .dt-fotos { order: 9; }
 }
 @media (max-width: 640px) {
   .dt-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
