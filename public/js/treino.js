@@ -60,3 +60,53 @@ export function dataDoCsv(texto) {
   if (m) return { dia: `${m[1]}-${m[2]}-${m[3]}`, minutos: Number(m[4]) * 60 + Number(m[5]) };
   return null;
 }
+
+const LB = 0.45359237;
+const MILHA = 1609.344;
+const num = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v));
+
+/** Uma série limpa: { tipo, kg, reps, seg, m } (só números de verdade, com teto). */
+export function serieLimpa(s) {
+  const lim = (v, max) => (Number.isFinite(v) && v >= 0 ? Math.min(max, Math.round(v * 10) / 10) : null);
+  return {
+    tipo: ['warmup', 'normal', 'failure', 'dropset'].includes(s?.tipo) ? s.tipo : 'normal',
+    kg: lim(s?.kg, 1000), reps: lim(s?.reps, 1000), seg: lim(s?.seg, 86400), m: lim(s?.m, 1e6),
+  };
+}
+
+/**
+ * O CSV inteiro do Hevy → treinos feitos [{ id, titulo, dia, minuto, duracaoMin, exercicios }],
+ * do mais novo pro mais antigo.
+ */
+export function treinosDoCsv(texto) {
+  const linhas = lerCsv(texto);
+  if (linhas.length < 2) return [];
+  const col = Object.fromEntries(linhas[0].map((nome, i) => [nome.trim().toLowerCase(), i]));
+  if (!('exercise_title' in col) || !('start_time' in col)) throw new Error('Este arquivo não parece a exportação do Hevy (faltam as colunas exercise_title e start_time).');
+  const pega = (l, nome) => (nome in col ? l[col[nome]] ?? '' : '');
+  const treinos = new Map();
+  for (const l of linhas.slice(1)) {
+    const inicio = pega(l, 'start_time');
+    const data = dataDoCsv(inicio);
+    if (!data) continue;
+    const titulo = (pega(l, 'title') || 'Treino').slice(0, 80);
+    const chave = `${titulo}|${inicio}`;
+    let t = treinos.get(chave);
+    if (!t) {
+      const fim = dataDoCsv(pega(l, 'end_time'));
+      let duracaoMin = fim ? fim.minutos - data.minutos + (fim.dia > data.dia ? 1440 : 0) : null;
+      if (!(duracaoMin > 0 && duracaoMin < 1440)) duracaoMin = null;
+      t = { id: `csv:${data.dia}:${data.minutos}:${titulo}`.slice(0, 90), titulo, dia: data.dia, minuto: data.minutos, duracaoMin, porEx: new Map() };
+      treinos.set(chave, t);
+    }
+    const nome = pega(l, 'exercise_title').slice(0, 80);
+    if (!nome) continue;
+    if (!t.porEx.has(nome)) t.porEx.set(nome, []);
+    const kg = num(pega(l, 'weight_kg')) ?? (num(pega(l, 'weight_lbs')) != null ? num(pega(l, 'weight_lbs')) * LB : null);
+    const m = num(pega(l, 'distance_km')) != null ? num(pega(l, 'distance_km')) * 1000 : num(pega(l, 'distance_miles')) != null ? num(pega(l, 'distance_miles')) * MILHA : null;
+    t.porEx.get(nome).push(serieLimpa({ tipo: pega(l, 'set_type'), kg, reps: num(pega(l, 'reps')), seg: num(pega(l, 'duration_seconds')), m }));
+  }
+  return [...treinos.values()]
+    .map(({ porEx, ...t }) => ({ ...t, exercicios: [...porEx].map(([titulo, series]) => ({ titulo, series: series.slice(0, 40) })) }))
+    .sort((a, b) => (a.dia === b.dia ? b.minuto - a.minuto : a.dia < b.dia ? 1 : -1));
+}
