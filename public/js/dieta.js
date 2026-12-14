@@ -53,3 +53,37 @@ function apagarItem(id) {
     somarNoHabito(e, -item.kcal);
   });
 }
+
+/** Água em ml (negativo tira). Vai no hábito de água (na unidade dele) ou, sem hábito, na própria dieta. */
+function somarAgua(ml) {
+  mudar((e) => {
+    const { par, fator } = aguaDoDia(e, S.dia);
+    if (par) {
+      const d = (e.dias[S.dia] ??= {});
+      const atual = Number(d[par.h.id]?.[par.m.id]) || 0;
+      const novo = Math.max(0, Math.round((atual + ml / fator) * 100) / 100);
+      if (novo) d[par.h.id] = { ...(d[par.h.id] ?? {}), [par.m.id]: novo };
+      else delete d[par.h.id];
+      if (!Object.keys(d).length) delete e.dias[S.dia];
+    } else {
+      const nd = diaNut(e);
+      nd.aguaMl = Math.max(0, (Number(nd.aguaMl) || 0) + ml);
+    }
+  });
+}
+
+/** Creatina do dia: marca/desmarca no hábito (ou na dieta, sem hábito). */
+function alternarCreatina() {
+  mudar((e) => {
+    const h = habitosDaDieta(e).creatina;
+    if (h) {
+      const d = (e.dias[S.dia] ??= {});
+      if (d[h.id]?.feito) delete d[h.id];
+      else d[h.id] = { feito: true };
+      if (!Object.keys(d).length) delete e.dias[S.dia];
+    } else {
+      const nd = diaNut(e);
+      nd.creatina = !nd.creatina;
+    }
+  });
+}
